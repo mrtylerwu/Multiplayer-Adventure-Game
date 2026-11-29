@@ -1,4 +1,4 @@
-if (!global.base_gui_open) exit;
+if (!global.base_gui_open || global.ui_mode != 1) exit;
 
 var mx = device_mouse_x_to_gui(0);
 var my = device_mouse_y_to_gui(0);

@@ -18,11 +18,20 @@ slot_y = function(i) { return panel_y + 30 + pad + (i div global.inv_cols) * (sl
 place_held = function(target) {
     var t = global.inv_slots[target];
     if (drag_from < 0) {
-        // the stack came from outside the inventory (the base): it can only go into an empty slot
+        // the stack came from outside the inventory (a chest or the base)
         if (!is_struct(t)) {
             global.inv_slots[target] = drag_item;
             drag_from = -1;
             drag_item = -1;
+        } else if (t.item == drag_item.item) {
+            var space_left = global.item_db[$ t.item].max_stack - t.count;
+            var moved_in = min(space_left, drag_item.count);
+            t.count += moved_in;
+            drag_item.count -= moved_in;
+            if (drag_item.count <= 0) {
+                drag_from = -1;
+                drag_item = -1;
+            }
         }
         return;
     }
@@ -38,4 +47,17 @@ place_held = function(target) {
     }
     drag_from = -1;
     drag_item = -1;
+};
+
+// put whatever is on the cursor back where it came from (or into the bag if it came from outside)
+return_held = function() {
+    if (drag_from >= 0 && !is_struct(global.inv_slots[drag_from])) {
+        global.inv_slots[drag_from] = drag_item;
+    } else {
+        var back_left = inventory_add(drag_item.item, drag_item.count);
+        if (back_left > 0) drop_item(drag_item.item, back_left);
+    }
+    drag_from = -1;
+    drag_item = -1;
+    held_by_button = false;
 };

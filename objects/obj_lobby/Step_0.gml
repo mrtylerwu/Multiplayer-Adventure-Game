@@ -32,9 +32,22 @@ if (keyboard_check_pressed(vk_f2) && idle) {
     instance_create_layer(0, 0, "Instances", obj_client);
 }
 
-// Enter = start (host only)
+/*// Enter = start (host only)
 if (keyboard_check_pressed(vk_enter) && instance_exists(obj_server)) {
     global.world_seed = irandom(999999);
+    world_generate(global.world_seed);
+    server_init_world();
+    with (obj_server) {
+        var b = buffer_create(8, buffer_grow, 1);
+        buffer_write(b, buffer_u8, 4);
+        buffer_write(b, buffer_u32, global.world_seed);
+        for (var i = 0; i < ds_list_size(clients); i++) network_send_packet(clients[| i], b, buffer_tell(b));
+        buffer_delete(b);
+    }
+}*/
+
+if (keyboard_check_pressed(vk_enter) && instance_exists(obj_server)) {
+    global.world_seed = new_world_seed();
     world_generate(global.world_seed);
     server_init_world();
     with (obj_server) {

@@ -1,15 +1,17 @@
 event_inherited();
-if (global.base_msg_timer > 0) global.base_msg_timer--;
+if (global.ui_mode != 2 && global.base_msg_timer > 0) global.base_msg_timer--;
 
 if (!global.base_gui_open) {
     // click the base while standing close to open the screen
     if (near_me && hover_me && !global.inv_open && !global.click_used && mouse_check_button_pressed(mb_left)) {
         global.base_gui_open = true;
+        global.ui_mode = 1;                     // the starter base screen
+		show_debug_message("STARTER screen opened by: " + object_get_name(object_index));
         global.inv_open = true;                 // the inventory opens next to it
         global.click_used = true;
         if (instance_exists(obj_player)) obj_player.can_move = false;
     }
-} else {
+} else if (global.ui_mode == 1) {
     var mx = device_mouse_x_to_gui(0);
     var my = device_mouse_y_to_gui(0);
     var clicked = mouse_check_button_pressed(mb_left);

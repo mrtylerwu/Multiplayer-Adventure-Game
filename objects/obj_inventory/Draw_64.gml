@@ -49,7 +49,8 @@ if (drag_from != -1) {
     draw_item_icon(drag_item.item, mx, my, slot_size - 12, 0.9);
     draw_text(mx + 12, my + 12, string(drag_item.count));
     var on_asm = global.base_gui_open && point_in_rectangle(mx, my, global.asm_x, global.asm_y, global.asm_x + global.asm_w, global.asm_y + global.asm_h);
-    if (!point_in_rectangle(mx, my, panel_x, panel_y, panel_x + panel_w, panel_y + panel_h) && !on_asm) {
+	var on_left = global.base_gui_open && global.left_w > 0 && point_in_rectangle(mx, my, global.left_x, global.left_y, global.left_x + global.left_w, global.left_y + global.left_h);
+	if (!point_in_rectangle(mx, my, panel_x, panel_y, panel_x + panel_w, panel_y + panel_h) && !on_asm && !on_left) {
         draw_text(mx + 12, my + 32, "Click: drop all   Right-click: drop 1");
     }
 }

@@ -3,7 +3,7 @@ bases_init();
 
 // solo testing: if we got here without the lobby, generate a world now
 if (!variable_global_exists("world_grid")) {
-    global.world_seed = irandom(999999);
+    global.world_seed = new_world_seed();
     world_generate(global.world_seed);
 }
 

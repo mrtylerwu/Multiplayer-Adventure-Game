@@ -288,6 +288,97 @@ switch (async_load[? "type"]) {
                 default: // unknown message: skip the rest of this packet
                     buffer_seek(buff, buffer_seek_start, size);
                     break;
+					
+				case 30: // BASE TASK: a player opened a base screen
+				    var ob_id = buffer_read(buff, buffer_u8);
+				    if (!is_undefined(base_tasks[? ob_id])) server_send_base_task(ob_id, sender);
+				    break;
+
+				case 32: // BASE TASK: a player puts items into the chest
+				    var cp_id = buffer_read(buff, buffer_u8);
+				    var cp_slot = buffer_read(buff, buffer_u8);
+				    var cp_item = buffer_read(buff, buffer_string);
+				    var cp_amt = buffer_read(buff, buffer_u16);
+				    var cp_t = base_tasks[? cp_id];
+				    var cp_pos = positions[? sender];
+				    var cp_taken = 0;
+
+				    if (!is_undefined(cp_t) && !is_undefined(cp_pos) && cp_slot < CHEST_SLOTS
+				        && variable_struct_exists(global.item_db, cp_item)
+				        && point_distance(cp_pos[0], cp_pos[1], cp_t.x, cp_t.y) <= 600) {
+				        server_ensure_chest(cp_t);
+				        var cp_max = global.item_db[$ cp_item].max_stack;
+				        var cp_cur = cp_t.chest[cp_slot];
+				        if (!is_struct(cp_cur)) {
+				            cp_taken = min(cp_amt, cp_max);
+				            cp_t.chest[cp_slot] = { item: cp_item, count: cp_taken };
+				        } else if (cp_cur.item == cp_item) {
+				            cp_taken = min(cp_amt, cp_max - cp_cur.count);
+				            cp_cur.count += cp_taken;
+				        }
+				    }
+
+				    if (cp_taken < cp_amt) server_send_items(sender, cp_item, cp_amt - cp_taken, 0);   // what didn't fit goes back to the player
+				    if (cp_taken > 0) server_send_base_task(cp_id);                                    // everyone sees the new contents
+				    break;
+
+				case 33: // BASE TASK: a player takes items out of the chest
+				    var ct_id = buffer_read(buff, buffer_u8);
+				    var ct_slot = buffer_read(buff, buffer_u8);
+				    var ct_one = buffer_read(buff, buffer_u8);
+				    var ct_t = base_tasks[? ct_id];
+				    var ct_pos = positions[? sender];
+
+				    if (!is_undefined(ct_t) && !is_undefined(ct_pos) && ct_slot < CHEST_SLOTS
+				        && point_distance(ct_pos[0], ct_pos[1], ct_t.x, ct_t.y) <= 600) {
+				        server_ensure_chest(ct_t);
+				        var ct_cur = ct_t.chest[ct_slot];
+				        if (is_struct(ct_cur)) {
+				            var ct_n = (ct_one == 1) ? 1 : ct_cur.count;
+				            ct_n = min(ct_n, global.item_db[$ ct_cur.item].max_stack);   // never more than one stack at a time
+				            var ct_item = ct_cur.item;
+				            ct_cur.count -= ct_n;
+				            if (ct_cur.count <= 0) ct_t.chest[ct_slot] = -1;
+				            server_send_items(sender, ct_item, ct_n, 1);                  // onto their cursor
+				            server_send_base_task(ct_id);
+				        }
+				    }
+				    break;
+
+				case 35: // BASE TASK: a player locks in what they staged
+				    var lk_id = buffer_read(buff, buffer_u8);
+				    var lk_rows = buffer_read(buff, buffer_u8);
+				    var lk_t = base_tasks[? lk_id];
+				    var lk_pos = positions[? sender];
+				    var lk_ok = (!is_undefined(lk_t) && !is_undefined(lk_pos) && !lk_t.done
+				        && lk_rows == array_length(lk_t.needs)
+				        && point_distance(lk_pos[0], lk_pos[1], lk_t.x, lk_t.y) <= 600);
+
+				    for (var lk_i = 0; lk_i < lk_rows; lk_i++) {
+				        var lk_amt = buffer_read(buff, buffer_u16);      // always read, so the rest of the packet stays in step
+				        if (lk_amt <= 0) continue;
+				        if (lk_ok) {
+				            var lk_need = lk_t.needs[lk_i];
+				            var lk_take = min(lk_amt, max(0, lk_need.need - lk_need.have));
+				            lk_need.have += lk_take;
+				            if (lk_amt > lk_take) server_send_items(sender, lk_need.item, lk_amt - lk_take, 0);   // the extra goes back
+				        } else if (!is_undefined(lk_t) && lk_i < array_length(lk_t.needs)) {
+				            server_send_items(sender, lk_t.needs[lk_i].item, lk_amt, 0);                          // base complete or too far: all of it goes back
+				        }
+				    }
+
+				    if (lk_ok) {
+				        var lk_all = true;
+				        for (var lk_j = 0; lk_j < array_length(lk_t.needs); lk_j++) {
+				            if (lk_t.needs[lk_j].have < lk_t.needs[lk_j].need) lk_all = false;
+				        }
+				        if (lk_all) {
+				            lk_t.done = true;
+				            server_send_base_done(lk_id);      // the minimap updates for everyone
+				        }
+				        server_send_base_task(lk_id);
+				    }
+				    break;
             }
         }
         break;

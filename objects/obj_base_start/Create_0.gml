@@ -2,6 +2,8 @@ event_inherited();
 interact_text = "Click to open";
 interact_range = 200;
 map_color = make_colour_rgb(255, 235, 140);
+image_xscale = 1.5;
+image_yscale = 1.5;
 
 /*event_inherited();
 interact_text = "Click to restore the totem";

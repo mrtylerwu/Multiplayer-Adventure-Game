@@ -1,17 +1,9 @@
-// closed while carrying a stack (E, Esc or the X on the base screen): put it away
-if (!global.inv_open && drag_from != -1) {
-    if (drag_from >= 0) {
-        global.inv_slots[drag_from] = drag_item;                          // goes back where it came from
-    } else {
-        var back_left = inventory_add(drag_item.item, drag_item.count);   // came from the base: into the bag
-        if (back_left > 0) drop_item(drag_item.item, back_left);
-    }
-    drag_from = -1;
-    drag_item = -1;
-    held_by_button = false;
-}
+// obj_inventory, Step
 
-// E opens and closes the inventory. on the base screen it closes the whole screen
+// closed while carrying a stack (E, Esc or the X on a base screen): put it away
+if (!global.inv_open && drag_from != -1) return_held();
+
+// E opens and closes the inventory. on a base screen it closes the whole screen
 if (keyboard_check_pressed(ord("E"))) {
     if (global.base_gui_open) {
         base_close_gui();
@@ -22,30 +14,46 @@ if (keyboard_check_pressed(ord("E"))) {
 }
 if (!global.inv_open) exit;
 
-// layout, centered on screen. on the base screen the inventory slides left to make room for the assembly panel
+// layout, centered on screen: [chest] [inventory] [base panel]
 panel_w = global.inv_cols * (slot_size + pad) + pad;
 panel_h = global.inv_rows * (slot_size + pad) + pad + 30;
-var total_w = panel_w;
-if (global.base_gui_open) total_w += global.asm_gap + global.asm_w;
-panel_x = (display_get_gui_width() - total_w) / 2;
-panel_y = (display_get_gui_height() - panel_h) / 2;
+var gui_w = display_get_gui_width();
+var gui_h = display_get_gui_height();
+var right_w = global.base_gui_open ? global.asm_gap + global.asm_w : 0;
+var left_w2 = (global.base_gui_open && global.left_w > 0) ? global.left_w + global.asm_gap : 0;
+var start_x = (gui_w - (left_w2 + panel_w + right_w)) / 2;
+panel_x = start_x + left_w2;
+panel_y = (gui_h - panel_h) / 2;
 if (global.base_gui_open) {
     global.asm_x = panel_x + panel_w + global.asm_gap;
-    global.asm_y = (display_get_gui_height() - global.asm_h) / 2;
+    global.asm_y = (gui_h - global.asm_h) / 2;
+    if (global.left_w > 0) {
+        global.left_x = start_x;
+        global.left_y = (gui_h - global.left_h) / 2;
+    }
 }
 
 var mx = device_mouse_x_to_gui(0);
 var my = device_mouse_y_to_gui(0);
 var over_panel = point_in_rectangle(mx, my, panel_x, panel_y, panel_x + panel_w, panel_y + panel_h);
 
-// the assembly panel on the right (only on the base screen)
+// the panels on the sides (only on a base screen)
 var over_asm = false;
-var asm_hover = -1;       // 0 to 2 = the assembly slot under the mouse
+var over_left = false;
+var asm_hover = -1;       // starter base: the assembly slot under the mouse
+var task_hover = -1;      // task base: the deposit slot under the mouse
+var chest_hover = -1;     // task base: the chest slot under the mouse
 if (global.base_gui_open) {
     over_asm = point_in_rectangle(mx, my, global.asm_x, global.asm_y, global.asm_x + global.asm_w, global.asm_y + global.asm_h);
-    asm_hover = base_slot_at(mx, my);
+    if (global.ui_mode == 2) {
+        task_hover = task_slot_at(mx, my);
+        chest_hover = chest_slot_at(mx, my);
+        over_left = point_in_rectangle(mx, my, global.left_x, global.left_y, global.left_x + global.left_w, global.left_y + global.left_h);
+    } else {
+        asm_hover = base_slot_at(mx, my);
+    }
 }
-var over_ui = over_panel || over_asm;    // anywhere on either panel
+var over_ui = over_panel || over_asm || over_left;
 
 // which inventory slot is the mouse over?
 hover_slot = -1;
@@ -61,20 +69,24 @@ var holding = (drag_from != -1);
 // LEFT PRESS
 if (mouse_check_button_pressed(mb_left)) {
     if (!holding) {
-        // pick up a stack
         if (hover_slot != -1 && is_struct(global.inv_slots[hover_slot])) {
+            // pick up a stack
             drag_from = hover_slot;
             drag_item = global.inv_slots[hover_slot];
             global.inv_slots[hover_slot] = -1;
             held_by_button = true;
+        } else if (task_hover != -1) {
+            task_unstage(task_hover, true);                     // take everything staged in that slot back
+        } else if (chest_hover != -1) {
+            chest_request_take(chest_hover, false);             // take the whole stack out of the chest
         }
     } else if (!over_ui) {
-        // carrying a stack, clicked outside both panels: drop the whole stack
+        // carrying a stack, clicked outside every panel: drop the whole stack
         drop_item(drag_item.item, drag_item.count);
         drag_from = -1;
         drag_item = -1;
     } else if (asm_hover != -1) {
-        // carrying a stack, clicked an assembly slot: put one piece in
+        // starter base: put one piece into an assembly slot
         if (base_deposit(asm_hover, drag_item.item)) {
             drag_item.count -= 1;
             if (drag_item.count <= 0) {
@@ -82,8 +94,23 @@ if (mouse_check_button_pressed(mb_left)) {
                 drag_item = -1;
             }
         }
+    } else if (task_hover != -1) {
+        // task base: stage as much as the slot still needs
+        var staged_n = task_stage_add(task_hover, drag_item.item, drag_item.count);
+        drag_item.count -= staged_n;
+        if (drag_item.count <= 0) {
+            drag_from = -1;
+            drag_item = -1;
+        }
+    } else if (chest_hover != -1) {
+        // put the whole stack in the chest
+        var sent_n = chest_request_put(chest_hover, drag_item.item, drag_item.count);
+        drag_item.count -= sent_n;
+        if (drag_item.count <= 0) {
+            drag_from = -1;
+            drag_item = -1;
+        }
     } else if (hover_slot != -1) {
-        // carrying a stack, clicked an inventory slot: place it
         place_held(hover_slot);
     }
 }
@@ -93,31 +120,66 @@ if (mouse_check_button_released(mb_left) && held_by_button) {
     held_by_button = false;
     if (drag_from != -1) {
         if (!over_ui) {
-            drop_item(drag_item.item, drag_item.count);    // dragged out of both panels
+            drop_item(drag_item.item, drag_item.count);        // dragged out of every panel
             drag_from = -1;
             drag_item = -1;
         } else if (asm_hover != -1) {
             if (drag_from >= 0) {
-                // dragged onto an assembly slot
+                // dragged onto a starter base slot
                 if (base_deposit(asm_hover, drag_item.item)) drag_item.count -= 1;
-                if (drag_item.count > 0) global.inv_slots[drag_from] = drag_item;   // anything left goes back where it came from
+                if (drag_item.count > 0) global.inv_slots[drag_from] = drag_item;
                 drag_from = -1;
                 drag_item = -1;
             } else {
-                base_say("Put the totem in your inventory.");   // a totem from the base can't go in the input slots
+                base_say("Put the totem in your inventory.");
             }
-		}
+        } else if (task_hover != -1) {
+            var staged_d = task_stage_add(task_hover, drag_item.item, drag_item.count);
+            drag_item.count -= staged_d;
+            if (drag_item.count > 0) return_held();            // whatever didn't fit goes back
+            else { drag_from = -1; drag_item = -1; }
+        } else if (chest_hover != -1) {
+            var sent_d = chest_request_put(chest_hover, drag_item.item, drag_item.count);
+            drag_item.count -= sent_d;
+            if (drag_item.count > 0) return_held();
+            else { drag_from = -1; drag_item = -1; }
+        } else if (hover_slot != -1 && hover_slot != drag_from) {
+            place_held(hover_slot);                            // classic drag and drop
+        }
         // released on its own slot: that was a click, so it keeps following the cursor
     }
 }
 
-// RIGHT CLICK outside both panels: drop one
-if (mouse_check_button_pressed(mb_right) && drag_from != -1 && !over_ui) {
-    drop_item(drag_item.item, 1);
-    drag_item.count -= 1;
-    if (drag_item.count <= 0) {
-        drag_from = -1;
-        drag_item = -1;
-        held_by_button = false;
+// RIGHT CLICK
+if (mouse_check_button_pressed(mb_right)) {
+    if (holding && !over_ui) {
+        // outside every panel: drop one
+        drop_item(drag_item.item, 1);
+        drag_item.count -= 1;
+        if (drag_item.count <= 0) {
+            drag_from = -1;
+            drag_item = -1;
+            held_by_button = false;
+        }
+    } else if (holding && task_hover != -1) {
+        var staged_one = task_stage_add(task_hover, drag_item.item, 1);       // stage one
+        drag_item.count -= staged_one;
+        if (drag_item.count <= 0) {
+            drag_from = -1;
+            drag_item = -1;
+            held_by_button = false;
+        }
+    } else if (holding && chest_hover != -1) {
+        var sent_one = chest_request_put(chest_hover, drag_item.item, 1);     // put one in the chest
+        drag_item.count -= sent_one;
+        if (drag_item.count <= 0) {
+            drag_from = -1;
+            drag_item = -1;
+            held_by_button = false;
+        }
+    } else if (!holding && task_hover != -1) {
+        task_unstage(task_hover, false);                                      // take one staged item back
+    } else if (!holding && chest_hover != -1) {
+        chest_request_take(chest_hover, true);                                // take one out of the chest
     }
 }

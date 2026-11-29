@@ -6,6 +6,13 @@
 #macro ASM_BTN_W 170
 #macro ASM_BTN_H 40
 
+// a fresh world seed. randomize() comes first, because a launch otherwise starts from the same random state
+function new_world_seed() {
+    randomize();
+    return irandom_range(1, 999999);
+}
+
+
 
 // how many of an item the player is carrying
 function inv_count(_item) {
@@ -31,12 +38,7 @@ function inv_take(_item, _amount) {
 }
 
 // ---- the base screen ----
-// closes the assembly panel and the inventory together
-function base_close_gui() {
-    global.base_gui_open = false;
-    global.inv_open = false;
-    if (instance_exists(obj_player)) obj_player.can_move = true;
-}
+
 
 
 // where things sit inside the assembly panel
@@ -124,7 +126,7 @@ function structures_generate(_seed) {
     var list = [];
 
     // the starter base: a few tiles north of the spawn point, so everyone sees it on arrival
-    array_push(list, { type: "base_start", x: (GW div 2) * CELL + CELL / 2, y: (GH div 2 - 3) * CELL, r: 3 });
+    array_push(list, { type: "base_start", x: (GW div 2) * CELL + CELL / 2, y: (GH div 2 - 3) * CELL, r: 3, cx: GW div 2, cy: GH div 2 - 4 });
 
     // which water is the sea (connected to the map edge) and which is a pond
     var total = GW * GH;
@@ -190,7 +192,72 @@ function structures_generate(_seed) {
             ey = GH div 2;
         }
     }
-    array_push(list, { type: "extraction", x: ex * CELL + CELL / 2, y: ey * CELL + CELL / 2, r: 4 });
+    array_push(list, { type: "extraction", x: ex * CELL + CELL / 2, y: ey * CELL + CELL / 2, r: 4, cx: ex, cy: ey });
+
+    // ---- the nine bases: 3 large, 3 medium, 3 small, spread out over the island ----
+    var kinds = [
+        { type: "base_large",  r: 4 },
+        { type: "base_medium", r: 3 },
+        { type: "base_small",  r: 2 }
+    ];
+    var spots = [];                                   // [tile x, tile y] of everything placed so far, to keep them apart
+    for (var sp = 0; sp < array_length(list); sp++) array_push(spots, [list[sp].cx, list[sp].cy]);
+
+    var min_sep = 24;                                 // tiles between buildings. shrinks if the island is too crowded
+    var first_base = array_length(list);
+
+    for (var kd = 0; kd < 3; kd++) {
+        var kind = kinds[kd];
+        for (var copy = 0; copy < 3; copy++) {
+            var bs_done = false;
+            for (var bs_try = 0; bs_try < 15000 && !bs_done; bs_try++) {
+                if (bs_try > 0 && bs_try mod 3000 == 0) min_sep = max(10, min_sep - 4);
+
+                var bs_x = irandom_range(10, GW - 11);
+                var bs_y = irandom_range(10, GH - 11);
+
+                var bs_d = point_distance(bs_x, bs_y, GW / 2, GH / 2) / (GW / 2);
+                if (bs_d < 0.2 || bs_d > 0.78) continue;             // not on top of the spawn, not out on the coast
+
+                // the whole footprint has to be dry (grass if possible, sand once the search gets desperate)
+                var bs_need = (bs_try < 9000) ? T_GRASS : T_SAND;
+                var bs_ok = true;
+                for (var bs_oy = -kind.r; bs_oy <= kind.r && bs_ok; bs_oy++) {
+                    for (var bs_ox = -kind.r; bs_ox <= kind.r && bs_ok; bs_ox++) {
+                        if (world_terrain_at_cell(bs_x + bs_ox, bs_y + bs_oy) < bs_need) bs_ok = false;
+                    }
+                }
+                if (!bs_ok) continue;
+
+                // far enough from everything else
+                for (var bs_k = 0; bs_k < array_length(spots) && bs_ok; bs_k++) {
+                    if (point_distance(bs_x, bs_y, spots[bs_k][0], spots[bs_k][1]) < min_sep) bs_ok = false;
+                }
+                if (!bs_ok) continue;
+
+                array_push(list, {
+                    type: kind.type,
+                    x: bs_x * CELL + CELL / 2,
+                    y: (bs_y + kind.r + 1) * CELL,         // the bottom edge of its footprint
+                    r: kind.r,
+                    cx: bs_x,
+                    cy: bs_y,
+                    special: false
+                });
+                array_push(spots, [bs_x, bs_y]);
+                bs_done = true;
+            }
+        }
+    }
+
+    // one base of each size is the objective base
+    for (var sk = 0; sk < 3; sk++) {
+        var picks = [];
+        for (var si2 = first_base; si2 < array_length(list); si2++) {
+            if (list[si2].type == kinds[sk].type) array_push(picks, si2);
+        }
+        if (array_length(picks) > 0) list[picks[irandom(array_length(picks) - 1)]].special = true;
+    }
 
     global.struct_cache_seed = _seed;
     global.struct_cache = list;
@@ -198,32 +265,8 @@ function structures_generate(_seed) {
     return list;
 }
 
-// every game builds the same structures from the world seed
-function structures_spawn() {
-    var list = structures_generate(global.world_seed);
-    for (var i = 0; i < array_length(list); i++) {
-        var s = list[i];
-        if (s.type == "base_start") instance_create_layer(s.x, s.y, "Instances", obj_base_start);
-        if (s.type == "extraction") instance_create_layer(s.x, s.y, "Instances", obj_extraction);
-    }
-}
 
-
-#macro BASE_MSG_FRAMES 70    // how long popup messages stay up, in frames (60 frames = 1 second)
-
-function bases_init() {
-    global.base_gui_open = false;
-    global.base_slots = [0, 0, 0];     // the three assembly slots: 0 = empty, 1/2/3 = that totem piece
-    global.base_restored = false;      // true once the totem has been assembled (stays true)
-    global.base_output = false;        // true while the finished totem sits in the fourth slot
-    global.base_msg = "";
-    global.base_msg_timer = 0;
-    global.asm_x = 0;
-    global.asm_y = 0;
-    global.asm_w = 350;
-    global.asm_h = 240;
-    global.asm_gap = 20;
-}
+#macro BASE_MSG_FRAMES 140    // how long popup messages stay up, in frames (60 frames = 1 second)
 
 // a short popup message on the assembly panel
 function base_say(_text) {
@@ -246,6 +289,7 @@ function base_take_totem() {
 
 // ---- server side ----
 function server_register_structures() {
+	server_register_bases();        // BASE TASKS
     var list = structures_generate(global.world_seed);
     with (obj_server) {
         base_slots = [0, 0, 0];
@@ -269,5 +313,416 @@ function server_send_base_state(_socket = -1) {
     buffer_write(b, buffer_u8, obj_server.base_output ? 1 : 0);
     if (_socket == -1) server_broadcast(b);
     else network_send_packet(_socket, b, buffer_tell(b));
+    buffer_delete(b);
+}
+
+// ================= base tasks and chests =================
+#macro CHEST_COLS 3
+#macro CHEST_ROWS 4
+#macro CHEST_SLOTS 12
+#macro CHEST_SLOT_PX 56
+#macro CHEST_PAD 6
+#macro TASK_SLOT 52          // size of a deposit slot
+#macro TASK_ROW_H 66         // height of one requirement row
+#macro TASK_BTN_W 180
+#macro TASK_BTN_H 40
+
+function bases_init() {
+    global.base_gui_open = false;
+    global.ui_mode = 0;                // 0 = no base screen, 1 = starter base, 2 = a task base
+
+    // starter base
+    global.base_slots = [0, 0, 0];
+    global.base_restored = false;
+    global.base_output = false;
+    global.base_msg = "";
+    global.base_msg_timer = 0;
+
+    // panel positions (the inventory sets these every frame while a base screen is open)
+    global.asm_x = 0;
+    global.asm_y = 0;
+    global.asm_w = 350;
+    global.asm_h = 240;
+    global.asm_gap = 20;
+    global.left_x = 0;
+    global.left_y = 0;
+    global.left_w = 0;                 // 0 = no left panel
+    global.left_h = 0;
+
+    // task bases
+    global.task_bid = -1;              // which base's screen is open
+    global.task_loaded = false;
+    global.task_done = false;
+    global.task_rows = [];             // [{ item, need, have }] from the server
+    global.task_stage = [];            // how much of each row you have placed but not locked in
+    global.task_chest = array_create(CHEST_SLOTS, -1);
+}
+
+// closes the base screen and the inventory together
+function base_close_gui() {
+    task_return_all_staged();
+    global.base_gui_open = false;
+    global.inv_open = false;
+    global.ui_mode = 0;
+    global.task_bid = -1;
+    global.left_w = 0;
+    global.asm_w = 350;
+    global.asm_h = 240;
+    if (instance_exists(obj_player)) obj_player.can_move = true;
+}
+
+// every game builds the same structures from the world seed
+function structures_spawn() {
+    var list = structures_generate(global.world_seed);
+    for (var i = 0; i < array_length(list); i++) {
+        var s = list[i];
+        var o = noone;
+        var kind_name = "";
+        if (s.type == "base_start") o = obj_base_start;
+        else if (s.type == "extraction") o = obj_extraction;
+        else if (s.type == "base_small") { o = obj_base_small; kind_name = "small"; }
+        else if (s.type == "base_medium") { o = obj_base_medium; kind_name = "medium"; }
+        else if (s.type == "base_large") { o = obj_base_large; kind_name = "large"; }
+        if (o == noone) continue;
+
+        var inst = instance_create_layer(s.x, s.y, "Instances", o);
+        if (kind_name != "") {
+            inst.hidden_until_found = true;     // not on the minimap until a player gets close
+            inst.map_visible = false;
+            inst.base_id = i + 1;               // the same number on the server
+            inst.kind = kind_name;
+        }
+        if (variable_struct_exists(s, "special") && s.special) {
+            inst.is_special = true;             // the objective bases get the diamond once found
+        }
+    }
+}
+
+// ---- what each base asks for, and what its chest might hold ----
+// need: an item and a range. the amount is picked once per base when the game starts
+// loot: an item, a range, and a chance (0 to 1) that the item is in the chest at all. if it is, the amount is picked from the range
+function base_defs(_kind, _special) {
+    var d = { need: [], loot: [] };
+
+    if (_kind == "small" && !_special) {
+        d.need = [ { item: "wood", lo: 20, hi: 25 }, { item: "stone", lo: 15, hi: 20 } ];
+        d.loot = [
+            { item: "vines",  lo: 0, hi: 3, chance: 0.7 },
+            { item: "medkit", lo: 0, hi: 1, chance: 0.5 }
+        ];
+    } else if (_kind == "small") {
+        d.need = [ { item: "wood", lo: 30, hi: 35 }, { item: "stone", lo: 27, hi: 33 }, { item: "vines", lo: 17, hi: 23 } ];
+        d.loot = [
+            { item: "vines", lo: 0, hi: 3, chance: 0.7 },
+            { item: "wood",  lo: 0, hi: 5, chance: 0.7 },
+            { item: "stone", lo: 0, hi: 5, chance: 0.7 }
+        ];
+    } else if (_kind == "medium" && !_special) {
+        d.need = [ { item: "wood", lo: 30, hi: 40 }, { item: "stone", lo: 27, hi: 33 }, { item: "vines", lo: 17, hi: 23 }, { item: "ore", lo: 17, hi: 23 } ];
+        d.loot = [
+            { item: "ore",    lo: 0, hi: 3, chance: 0.7 },
+            { item: "wood",   lo: 1, hi: 5, chance: 1.0 },
+            { item: "stone",  lo: 0, hi: 5, chance: 0.7 },
+            { item: "medkit", lo: 0, hi: 2, chance: 0.5 }
+        ];
+    } else if (_kind == "medium") {
+        d.need = [ { item: "wood", lo: 35, hi: 45 }, { item: "stone", lo: 35, hi: 45 }, { item: "vines", lo: 20, hi: 30 }, { item: "ore", lo: 20, hi: 25 } ];
+        d.loot = [
+            { item: "vines",  lo: 0, hi: 8, chance: 0.7 },
+            { item: "ore",    lo: 0, hi: 8, chance: 0.7 },
+            { item: "wood",   lo: 0, hi: 5, chance: 0.7 },
+            { item: "stone",  lo: 1, hi: 5, chance: 1.0 },
+            { item: "medkit", lo: 0, hi: 1, chance: 0.5 }
+        ];
+    } else if (_kind == "large" && !_special) {
+        d.need = [ { item: "wood", lo: 40, hi: 55 }, { item: "stone", lo: 35, hi: 50 }, { item: "vines", lo: 25, hi: 35 }, { item: "ore", lo: 25, hi: 35 } ];
+        d.loot = [
+            { item: "vines",  lo: 1, hi: 10, chance: 1.0 },
+            { item: "ore",    lo: 1, hi: 10, chance: 1.0 },
+            { item: "wood",   lo: 0, hi: 10, chance: 0.8 },
+            { item: "stone",  lo: 3, hi: 10, chance: 1.0 },
+            { item: "medkit", lo: 1, hi: 1,  chance: 1.0 }
+        ];
+    } else {   // large, special
+        d.need = [ { item: "wood", lo: 50, hi: 65 }, { item: "stone", lo: 45, hi: 60 }, { item: "vines", lo: 30, hi: 40 }, { item: "ore", lo: 30, hi: 40 } ];
+        d.loot = [
+            { item: "vines",  lo: 5, hi: 10, chance: 1.0 },
+            { item: "ore",    lo: 5, hi: 10, chance: 1.0 },
+            { item: "wood",   lo: 3, hi: 10, chance: 1.0 },
+            { item: "stone",  lo: 0, hi: 10, chance: 0.8 },
+            { item: "medkit", lo: 0, hi: 2,  chance: 0.6 }
+        ];
+    }
+    return d;
+}
+
+// ---- where things sit on the screen ----
+function chest_panel_w() { return CHEST_COLS * (CHEST_SLOT_PX + CHEST_PAD) + CHEST_PAD; }
+function chest_panel_h() { return CHEST_ROWS * (CHEST_SLOT_PX + CHEST_PAD) + CHEST_PAD + 30; }
+function chest_slot_x(_i) { return global.left_x + CHEST_PAD + (_i mod CHEST_COLS) * (CHEST_SLOT_PX + CHEST_PAD); }
+function chest_slot_y(_i) { return global.left_y + 30 + CHEST_PAD + (_i div CHEST_COLS) * (CHEST_SLOT_PX + CHEST_PAD); }
+
+function chest_slot_at(_mx, _my) {
+    if (global.left_w <= 0) return -1;
+    for (var i = 0; i < CHEST_SLOTS; i++) {
+        var sx = chest_slot_x(i);
+        var sy = chest_slot_y(i);
+        if (point_in_rectangle(_mx, _my, sx, sy, sx + CHEST_SLOT_PX, sy + CHEST_SLOT_PX)) return i;
+    }
+    return -1;
+}
+
+function task_panel_h(_rows) { return 132 + _rows * TASK_ROW_H; }
+function task_slot_x() { return global.asm_x + 16; }
+function task_slot_y(_row) { return global.asm_y + 50 + _row * TASK_ROW_H; }
+function task_btn_x() { return global.asm_x + (global.asm_w - TASK_BTN_W) / 2; }
+function task_btn_y() { return global.asm_y + global.asm_h - TASK_BTN_H - 18; }
+
+function task_slot_at(_mx, _my) {
+    for (var i = 0; i < array_length(global.task_rows); i++) {
+        var sx = task_slot_x();
+        var sy = task_slot_y(i);
+        if (point_in_rectangle(_mx, _my, sx, sy, sx + TASK_SLOT, sy + TASK_SLOT)) return i;
+    }
+    return -1;
+}
+
+// ---- the task screen (client side) ----
+// opens a base's screen: the inventory, the chest on the left and the deposit panel on the right
+function task_open(_b) {
+    global.base_gui_open = true;
+    global.inv_open = true;
+    global.ui_mode = 2;
+    global.task_bid = _b.base_id;
+    global.task_loaded = false;
+    global.task_done = false;
+    global.task_rows = [];
+    global.task_stage = [];
+    global.task_chest = array_create(CHEST_SLOTS, -1);
+
+    var rows = array_length(base_defs(_b.kind, _b.is_special).need);
+    global.asm_w = 340;
+    global.asm_h = task_panel_h(rows);
+    global.left_w = chest_panel_w();
+    global.left_h = chest_panel_h();
+    if (instance_exists(obj_player)) obj_player.can_move = false;
+
+    // ask the server for this base's requirements and chest
+    var b = buffer_create(4, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 30);
+    buffer_write(b, buffer_u8, _b.base_id);
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// how many more of a row this player could still stage
+function task_row_remaining(_row) {
+    var r = global.task_rows[_row];
+    return max(0, r.need - r.have - global.task_stage[_row]);
+}
+
+// puts items from the carried stack into a deposit slot (staged, not locked in yet). returns how many were taken
+function task_stage_add(_row, _item, _count) {
+    if (!global.task_loaded) return 0;
+    if (global.task_done) { base_say("This base is already complete."); return 0; }
+    var r = global.task_rows[_row];
+    if (_item != r.item) { base_say("This slot needs " + global.item_db[$ r.item].name + "."); return 0; }
+    var can = task_row_remaining(_row);
+    if (can <= 0) { base_say("That one is already covered."); return 0; }
+    var n = min(_count, can);
+    global.task_stage[_row] += n;
+    return n;
+}
+
+// takes staged items back out of a deposit slot and into the inventory
+function task_unstage(_row, _all) {
+    if (!global.task_loaded) return;
+    var have = global.task_stage[_row];
+    if (have <= 0) return;
+    var n = _all ? have : 1;
+    global.task_stage[_row] -= n;
+    var item = global.task_rows[_row].item;
+    var left = inventory_add(item, n);
+    if (left > 0) drop_item(item, left);
+}
+
+// anything still staged goes back to the inventory (when the screen closes)
+function task_return_all_staged() {
+    if (!global.task_loaded) return;
+    for (var i = 0; i < array_length(global.task_stage) && i < array_length(global.task_rows); i++) {
+        var n = global.task_stage[i];
+        if (n > 0) {
+            var item = global.task_rows[i].item;
+            var left = inventory_add(item, n);
+            if (left > 0) drop_item(item, left);
+            global.task_stage[i] = 0;
+        }
+    }
+}
+
+// the DEPOSIT button: locks in everything staged
+function task_lock_in() {
+    if (!global.task_loaded) return;
+    if (global.task_done) { base_say("This base is already complete."); return; }
+
+    var total = 0;
+    for (var i = 0; i < array_length(global.task_stage); i++) total += global.task_stage[i];
+    if (total <= 0) { base_say("Put something in a slot first."); return; }
+
+    var b = buffer_create(32, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 35);
+    buffer_write(b, buffer_u8, global.task_bid);
+    buffer_write(b, buffer_u8, array_length(global.task_rows));
+    for (var k = 0; k < array_length(global.task_rows); k++) {
+        buffer_write(b, buffer_u16, global.task_stage[k]);
+        global.task_stage[k] = 0;
+    }
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// ---- the chest (client side) ----
+// sends items from the carried stack into a chest slot. returns how many were sent (taken off the cursor)
+function chest_request_put(_slot, _item, _count) {
+    if (!global.task_loaded) return 0;
+    var current = global.task_chest[_slot];
+    if (is_struct(current) && current.item != _item) { base_say("That slot holds something else."); return 0; }
+    var max_stack = global.item_db[$ _item].max_stack;
+    var space_left = is_struct(current) ? max_stack - current.count : max_stack;
+    if (space_left <= 0) { base_say("That slot is full."); return 0; }
+    var n = min(_count, space_left);
+
+    var b = buffer_create(16, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 32);
+    buffer_write(b, buffer_u8, global.task_bid);
+    buffer_write(b, buffer_u8, _slot);
+    buffer_write(b, buffer_string, _item);
+    buffer_write(b, buffer_u16, n);
+    net_send_to_server(b);
+    buffer_delete(b);
+    return n;
+}
+
+// asks for a stack (or just one item) out of a chest slot. it arrives on your cursor
+function chest_request_take(_slot, _one) {
+    if (!global.task_loaded) return;
+    if (!is_struct(global.task_chest[_slot])) return;
+    var b = buffer_create(8, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 33);
+    buffer_write(b, buffer_u8, global.task_bid);
+    buffer_write(b, buffer_u8, _slot);
+    buffer_write(b, buffer_u8, _one ? 1 : 0);
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// ---- server side ----
+// rolls every base's requirements. called once when the host starts the game
+function server_register_bases() {
+    with (obj_server) ds_map_clear(base_tasks);
+    var list = structures_generate(global.world_seed);
+    for (var i = 0; i < array_length(list); i++) {
+        var s = list[i];
+        if (string_copy(s.type, 1, 5) != "base_" || s.type == "base_start") continue;
+
+        var kind = string_copy(s.type, 6, string_length(s.type) - 5);     // "small", "medium" or "large"
+        var special = variable_struct_exists(s, "special") && s.special;
+        var def = base_defs(kind, special);
+
+        var needs = [];
+        for (var n = 0; n < array_length(def.need); n++) {
+            var e = def.need[n];
+            array_push(needs, { item: e.item, need: irandom_range(e.lo, e.hi), have: 0 });
+        }
+        obj_server.base_tasks[? i + 1] = { kind: kind, special: special, x: s.x, y: s.y, needs: needs, done: false, chest: undefined };
+    }
+}
+
+// a base's requirements, progress and chest. to everyone, or to one player
+function server_send_base_task(_bid, _socket = -1) {
+    var t = obj_server.base_tasks[? _bid];
+    if (is_undefined(t)) return;
+    server_ensure_chest(t);
+
+    var b = buffer_create(256, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 31);
+    buffer_write(b, buffer_u8, _bid);
+    buffer_write(b, buffer_u8, t.done ? 1 : 0);
+    buffer_write(b, buffer_u8, array_length(t.needs));
+    for (var i = 0; i < array_length(t.needs); i++) {
+        buffer_write(b, buffer_string, t.needs[i].item);
+        buffer_write(b, buffer_u16, t.needs[i].need);
+        buffer_write(b, buffer_u16, t.needs[i].have);
+    }
+    for (var c = 0; c < CHEST_SLOTS; c++) {
+        var s = t.chest[c];
+        if (is_struct(s)) {
+            buffer_write(b, buffer_u8, 1);
+            buffer_write(b, buffer_string, s.item);
+            buffer_write(b, buffer_u16, s.count);
+        } else {
+            buffer_write(b, buffer_u8, 0);
+        }
+    }
+    if (_socket == -1) server_broadcast(b);
+    else network_send_packet(_socket, b, buffer_tell(b));
+    buffer_delete(b);
+}
+
+// tells a newcomer which bases are already complete
+function server_send_base_completions(_socket) {
+    with (obj_server) {
+        var k = ds_map_find_first(base_tasks);
+        while (!is_undefined(k)) {
+            if (base_tasks[? k].done) {
+                var b = buffer_create(4, buffer_grow, 1);
+                buffer_write(b, buffer_u8, 36);
+                buffer_write(b, buffer_u8, k);
+                network_send_packet(_socket, b, buffer_tell(b));
+                buffer_delete(b);
+            }
+            k = ds_map_find_next(base_tasks, k);
+        }
+    }
+}
+
+// the chest is filled the first time somebody opens the base
+function server_ensure_chest(_t) {
+    if (!is_undefined(_t.chest)) return;
+    var chest = array_create(CHEST_SLOTS, -1);
+    var def = base_defs(_t.kind, _t.special);
+    var slot = 0;
+    for (var i = 0; i < array_length(def.loot); i++) {
+        var e = def.loot[i];
+        if (random(1) >= e.chance) continue;                      // this item isn't in this chest
+        var amt = irandom_range(e.lo, e.hi);
+        var max_stack = global.item_db[$ e.item].max_stack;
+        while (amt > 0 && slot < CHEST_SLOTS) {
+            var n = min(amt, max_stack);
+            chest[slot] = { item: e.item, count: n };
+            slot++;
+            amt -= n;
+        }
+    }
+    _t.chest = chest;
+}
+
+// sends items to one player. _kind: 0 = back into their inventory, 1 = onto their cursor
+function server_send_items(_socket, _item, _amount, _kind) {
+    var b = buffer_create(16, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 34);
+    buffer_write(b, buffer_u8, _kind);
+    buffer_write(b, buffer_string, _item);
+    buffer_write(b, buffer_u16, _amount);
+    network_send_packet(_socket, b, buffer_tell(b));
+    buffer_delete(b);
+}
+
+// tells everyone a base is complete
+function server_send_base_done(_bid) {
+    var b = buffer_create(4, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 36);
+    buffer_write(b, buffer_u8, _bid);
+    server_broadcast(b);
     buffer_delete(b);
 }

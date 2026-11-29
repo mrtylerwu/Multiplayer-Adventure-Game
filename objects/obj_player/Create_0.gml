@@ -35,3 +35,5 @@ stamina_regen_idle = 0.125;      // per frame while standing still: refills in a
 stamina_regen_moving = 0.05;    // per frame while walking: about 17 seconds
 stamina_recover = 20;          // after running out, this much must come back before you can sprint again
 exhausted = false;
+
+dbg_special_i = -1;
