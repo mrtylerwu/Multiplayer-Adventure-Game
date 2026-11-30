@@ -89,7 +89,6 @@ if (!global.task_loaded) {
         var ry = task_slot_y(r);
         var r_hot = point_in_rectangle(mx, my, rx, ry, rx + TASK_SLOT, ry + TASK_SLOT);
 
-        // the slot
         draw_set_alpha(r_hot ? ua + 0.25 : ua);
         draw_set_color(c_dkgray);
         draw_rectangle(rx, ry, rx + TASK_SLOT, ry + TASK_SLOT, false);
@@ -108,7 +107,6 @@ if (!global.task_loaded) {
             draw_set_valign(fa_top);
         }
 
-        // the text beside it
         var iname = global.item_db[$ row.item].name;
         if (row.have >= row.need) {
             draw_set_color(c_lime);
@@ -124,6 +122,36 @@ if (!global.task_loaded) {
         draw_text_transformed(rx + TASK_SLOT + 12, ry + 28, "staged " + string(staged) + "   locked in " + string(row.have) + " / " + string(row.need), 0.75, 0.75, 0);
     }
 
+    // the reward slot (objective bases only): greyed out until the objective is complete
+    if (global.task_special) {
+        var ox = task_slot_x();
+        var oy = task_slot_y(array_length(global.task_rows));
+        var reward_item = base_reward_item(kind);
+        var reward_ready = global.task_done && !global.task_reward_taken;
+        var o_hot = reward_ready && point_in_rectangle(mx, my, ox, oy, ox + TASK_SLOT, oy + TASK_SLOT);
+
+        draw_set_alpha(o_hot ? ua + 0.25 : ua);
+        draw_set_color(c_dkgray);
+        draw_rectangle(ox, oy, ox + TASK_SLOT, oy + TASK_SLOT, false);
+        draw_set_alpha(0.7);
+        draw_set_color(reward_ready ? gold : c_gray);
+        draw_rectangle(ox, oy, ox + TASK_SLOT, oy + TASK_SLOT, true);
+        draw_set_alpha(1);
+
+        if (!global.task_reward_taken) {
+            if (reward_ready) draw_item_icon(reward_item, ox + TASK_SLOT / 2, oy + TASK_SLOT / 2, TASK_SLOT - 10, 1);
+            else draw_item_icon_tint(reward_item, ox + TASK_SLOT / 2, oy + TASK_SLOT / 2, TASK_SLOT - 10, 0.5, c_gray);
+        }
+
+        draw_set_color(reward_ready ? gold : c_white);
+        draw_text(ox + TASK_SLOT + 12, oy + 4, "Reward");
+        var reward_note = "complete the objective to unlock";
+        if (reward_ready) reward_note = "ready: drag it into your inventory";
+        if (global.task_reward_taken) reward_note = "taken";
+        draw_set_color(c_ltgray);
+        draw_text_transformed(ox + TASK_SLOT + 12, oy + 28, reward_note, 0.75, 0.75, 0);
+    }
+
     // status line above the button
     draw_set_halign(fa_center);
     if (global.task_done) {
@@ -131,7 +159,7 @@ if (!global.task_loaded) {
         draw_text_transformed(ax + aw / 2, task_btn_y() - 26, "This base is complete!", 0.9, 0.9, 0);
     } else {
         draw_set_color(c_ltgray);
-        draw_text_transformed(ax + aw / 2, task_btn_y() - 26, "Left click: all   Right click: one", 0.75, 0.75, 0);
+        draw_text_transformed(ax + aw / 2, task_btn_y() - 26, "Drag a stack onto a slot   (right click = one)", 0.75, 0.75, 0);
     }
     draw_set_halign(fa_left);
 
@@ -156,7 +184,7 @@ if (!global.task_loaded) {
     draw_set_valign(fa_top);
 }
 
-// popup (wrong item, slot full, and so on)
+// popup (wrong item, slot full, locked reward, and so on)
 if (global.base_msg_timer > 0) {
     var pw = aw - 50;
     var ph = 46;

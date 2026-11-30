@@ -169,7 +169,7 @@ switch (async_load[? "type"]) {
 				case 29: // BASE: you took the finished totem. it's on your cursor now
 				    var tt_taken = false;
 				    if (instance_exists(obj_inventory)) {
-				        if (obj_inventory.drag_from == -1) {
+				                if (obj_inventory.drag_from == -1 && (ITEM_CLICK_CARRY || mouse_check_button(mb_left))) {
 				            obj_inventory.drag_from = -2;      // -2 = it came from the base, not from an inventory slot
 				            obj_inventory.drag_item = { item: "totem", count: 1 };
 				            obj_inventory.held_by_button = mouse_check_button(mb_left);   // still holding the button = a drag, otherwise it sticks to the cursor
@@ -189,6 +189,7 @@ switch (async_load[? "type"]) {
 				case 31: // BASE TASK: a base's requirements, progress and chest
 				    var ts_id = buffer_read(buff, buffer_u8);
 				    var ts_done = (buffer_read(buff, buffer_u8) == 1);
+				    var ts_taken = (buffer_read(buff, buffer_u8) == 1);
 				    var ts_n = buffer_read(buff, buffer_u8);
 				    var ts_rows = [];
 				    for (var ts_i = 0; ts_i < ts_n; ts_i++) {
@@ -209,6 +210,7 @@ switch (async_load[? "type"]) {
 				    if (ts_id == global.task_bid) {
 				        global.task_rows = ts_rows;
 				        global.task_done = ts_done;
+				        global.task_reward_taken = ts_taken;
 				        global.task_chest = ts_chest;
 				        if (array_length(global.task_stage) != ts_n) global.task_stage = array_create(ts_n, 0);
 				        global.task_loaded = true;
@@ -220,7 +222,7 @@ switch (async_load[? "type"]) {
 				    var it_item = buffer_read(buff, buffer_string);
 				    var it_amt = buffer_read(buff, buffer_u16);
 				    var it_placed = false;
-				    if (it_kind == 1 && instance_exists(obj_inventory) && obj_inventory.drag_from == -1) {
+				        if (it_kind == 1 && instance_exists(obj_inventory) && obj_inventory.drag_from == -1 && (ITEM_CLICK_CARRY || mouse_check_button(mb_left))) {
 				        obj_inventory.drag_from = -2;                       // -2 = it came from outside the inventory
 				        obj_inventory.drag_item = { item: it_item, count: it_amt };
 				        obj_inventory.held_by_button = mouse_check_button(mb_left);   // still holding the button = a drag, otherwise it sticks to the cursor

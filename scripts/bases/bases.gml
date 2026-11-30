@@ -37,10 +37,6 @@ function inv_take(_item, _amount) {
     }
 }
 
-// ---- the base screen ----
-
-
-
 // where things sit inside the assembly panel
 function asm_slot_x(_i) { return global.asm_x + (global.asm_w - (4 * ASM_SLOT + 3 * ASM_GAP)) / 2 + _i * (ASM_SLOT + ASM_GAP); }
 function asm_slot_y() { return global.asm_y + 72; }
@@ -327,36 +323,6 @@ function server_send_base_state(_socket = -1) {
 #macro TASK_BTN_W 180
 #macro TASK_BTN_H 40
 
-function bases_init() {
-    global.base_gui_open = false;
-    global.ui_mode = 0;                // 0 = no base screen, 1 = starter base, 2 = a task base
-
-    // starter base
-    global.base_slots = [0, 0, 0];
-    global.base_restored = false;
-    global.base_output = false;
-    global.base_msg = "";
-    global.base_msg_timer = 0;
-
-    // panel positions (the inventory sets these every frame while a base screen is open)
-    global.asm_x = 0;
-    global.asm_y = 0;
-    global.asm_w = 350;
-    global.asm_h = 240;
-    global.asm_gap = 20;
-    global.left_x = 0;
-    global.left_y = 0;
-    global.left_w = 0;                 // 0 = no left panel
-    global.left_h = 0;
-
-    // task bases
-    global.task_bid = -1;              // which base's screen is open
-    global.task_loaded = false;
-    global.task_done = false;
-    global.task_rows = [];             // [{ item, need, have }] from the server
-    global.task_stage = [];            // how much of each row you have placed but not locked in
-    global.task_chest = array_create(CHEST_SLOTS, -1);
-}
 
 // closes the base screen and the inventory together
 function base_close_gui() {
@@ -472,7 +438,6 @@ function chest_slot_at(_mx, _my) {
     return -1;
 }
 
-function task_panel_h(_rows) { return 132 + _rows * TASK_ROW_H; }
 function task_slot_x() { return global.asm_x + 16; }
 function task_slot_y(_row) { return global.asm_y + 50 + _row * TASK_ROW_H; }
 function task_btn_x() { return global.asm_x + (global.asm_w - TASK_BTN_W) / 2; }
@@ -485,34 +450,6 @@ function task_slot_at(_mx, _my) {
         if (point_in_rectangle(_mx, _my, sx, sy, sx + TASK_SLOT, sy + TASK_SLOT)) return i;
     }
     return -1;
-}
-
-// ---- the task screen (client side) ----
-// opens a base's screen: the inventory, the chest on the left and the deposit panel on the right
-function task_open(_b) {
-    global.base_gui_open = true;
-    global.inv_open = true;
-    global.ui_mode = 2;
-    global.task_bid = _b.base_id;
-    global.task_loaded = false;
-    global.task_done = false;
-    global.task_rows = [];
-    global.task_stage = [];
-    global.task_chest = array_create(CHEST_SLOTS, -1);
-
-    var rows = array_length(base_defs(_b.kind, _b.is_special).need);
-    global.asm_w = 340;
-    global.asm_h = task_panel_h(rows);
-    global.left_w = chest_panel_w();
-    global.left_h = chest_panel_h();
-    if (instance_exists(obj_player)) obj_player.can_move = false;
-
-    // ask the server for this base's requirements and chest
-    var b = buffer_create(4, buffer_grow, 1);
-    buffer_write(b, buffer_u8, 30);
-    buffer_write(b, buffer_u8, _b.base_id);
-    net_send_to_server(b);
-    buffer_delete(b);
 }
 
 // how many more of a row this player could still stage
@@ -616,59 +553,6 @@ function chest_request_take(_slot, _one) {
     buffer_delete(b);
 }
 
-// ---- server side ----
-// rolls every base's requirements. called once when the host starts the game
-function server_register_bases() {
-    with (obj_server) ds_map_clear(base_tasks);
-    var list = structures_generate(global.world_seed);
-    for (var i = 0; i < array_length(list); i++) {
-        var s = list[i];
-        if (string_copy(s.type, 1, 5) != "base_" || s.type == "base_start") continue;
-
-        var kind = string_copy(s.type, 6, string_length(s.type) - 5);     // "small", "medium" or "large"
-        var special = variable_struct_exists(s, "special") && s.special;
-        var def = base_defs(kind, special);
-
-        var needs = [];
-        for (var n = 0; n < array_length(def.need); n++) {
-            var e = def.need[n];
-            array_push(needs, { item: e.item, need: irandom_range(e.lo, e.hi), have: 0 });
-        }
-        obj_server.base_tasks[? i + 1] = { kind: kind, special: special, x: s.x, y: s.y, needs: needs, done: false, chest: undefined };
-    }
-}
-
-// a base's requirements, progress and chest. to everyone, or to one player
-function server_send_base_task(_bid, _socket = -1) {
-    var t = obj_server.base_tasks[? _bid];
-    if (is_undefined(t)) return;
-    server_ensure_chest(t);
-
-    var b = buffer_create(256, buffer_grow, 1);
-    buffer_write(b, buffer_u8, 31);
-    buffer_write(b, buffer_u8, _bid);
-    buffer_write(b, buffer_u8, t.done ? 1 : 0);
-    buffer_write(b, buffer_u8, array_length(t.needs));
-    for (var i = 0; i < array_length(t.needs); i++) {
-        buffer_write(b, buffer_string, t.needs[i].item);
-        buffer_write(b, buffer_u16, t.needs[i].need);
-        buffer_write(b, buffer_u16, t.needs[i].have);
-    }
-    for (var c = 0; c < CHEST_SLOTS; c++) {
-        var s = t.chest[c];
-        if (is_struct(s)) {
-            buffer_write(b, buffer_u8, 1);
-            buffer_write(b, buffer_string, s.item);
-            buffer_write(b, buffer_u16, s.count);
-        } else {
-            buffer_write(b, buffer_u8, 0);
-        }
-    }
-    if (_socket == -1) server_broadcast(b);
-    else network_send_packet(_socket, b, buffer_tell(b));
-    buffer_delete(b);
-}
-
 // tells a newcomer which bases are already complete
 function server_send_base_completions(_socket) {
     with (obj_server) {
@@ -724,5 +608,178 @@ function server_send_base_done(_bid) {
     buffer_write(b, buffer_u8, 36);
     buffer_write(b, buffer_u8, _bid);
     server_broadcast(b);
+    buffer_delete(b);
+}
+
+// ================= objective rewards and item handling =================
+#macro ITEM_CLICK_CARRY true   // true: click an item and it stays on your cursor (dragging works too). false: items only move by dragging
+
+// the totem piece each kind of objective base gives
+function base_reward_item(_kind) {
+    if (_kind == "small") return "totem1";
+    if (_kind == "medium") return "totem2";
+    return "totem3";
+}
+
+// like draw_item_icon, but with a tint (used for the greyed-out preview)
+function draw_item_icon_tint(_item, _cx, _cy, _size, _alpha, _col) {
+    var spr = global.item_db[$ _item].sprite;
+    var sw = sprite_get_width(spr);
+    var sh = sprite_get_height(spr);
+    var sc = _size / max(sw, sh);
+    var dx = _cx - (sw / 2 - sprite_get_xoffset(spr)) * sc;
+    var dy = _cy - (sh / 2 - sprite_get_yoffset(spr)) * sc;
+    draw_sprite_ext(spr, 0, dx, dy, sc, sc, 0, _col, _alpha);
+}
+
+function bases_init() {
+    global.base_gui_open = false;
+    global.ui_mode = 0;                // 0 = no base screen, 1 = starter base, 2 = a task base
+
+    // starter base
+    global.base_slots = [0, 0, 0];
+    global.base_restored = false;
+    global.base_output = false;
+    global.base_msg = "";
+    global.base_msg_timer = 0;
+
+    // panel positions (the inventory sets these every frame while a base screen is open)
+    global.asm_x = 0;
+    global.asm_y = 0;
+    global.asm_w = 350;
+    global.asm_h = 240;
+    global.asm_gap = 20;
+    global.left_x = 0;
+    global.left_y = 0;
+    global.left_w = 0;                 // 0 = no left panel
+    global.left_h = 0;
+
+    // task bases
+    global.task_bid = -1;              // which base's screen is open
+    global.task_special = false;       // is it an objective base (it has a reward slot)
+    global.task_loaded = false;
+    global.task_done = false;
+    global.task_reward_taken = false;
+    global.task_rows = [];             // [{ item, need, have }] from the server
+    global.task_stage = [];            // how much of each row you have placed but not locked in
+    global.task_chest = array_create(CHEST_SLOTS, -1);
+}
+
+function task_panel_h(_rows, _special = false) {
+    return 132 + _rows * TASK_ROW_H + (_special ? TASK_ROW_H : 0);   // objective bases get one extra row for the reward
+}
+
+// opens a base's screen: the inventory, the chest on the left and the deposit panel on the right
+function task_open(_b) {
+    global.base_gui_open = true;
+    global.inv_open = true;
+    global.ui_mode = 2;
+    global.task_bid = _b.base_id;
+    global.task_special = _b.is_special;
+    global.task_loaded = false;
+    global.task_done = false;
+    global.task_reward_taken = false;
+    global.task_rows = [];
+    global.task_stage = [];
+    global.task_chest = array_create(CHEST_SLOTS, -1);
+
+    var rows = array_length(base_defs(_b.kind, _b.is_special).need);
+    global.asm_w = 340;
+    global.asm_h = task_panel_h(rows, _b.is_special);
+    global.left_w = chest_panel_w();
+    global.left_h = chest_panel_h();
+    if (instance_exists(obj_player)) obj_player.can_move = false;
+
+    // ask the server for this base's requirements and chest
+    var b = buffer_create(4, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 30);
+    buffer_write(b, buffer_u8, _b.base_id);
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// is the mouse over the reward slot (objective bases only)?
+function task_out_at(_mx, _my) {
+    if (!global.task_loaded) return false;
+    var sx = task_slot_x();
+    var sy = task_slot_y(array_length(global.task_rows));       // the row after the requirements
+    return point_in_rectangle(_mx, _my, sx, sy, sx + TASK_SLOT, sy + TASK_SLOT);
+}
+
+// lifts what you staged in a deposit slot onto the cursor (all of it, or just one)
+function task_pick_up(_row, _one) {
+    if (!global.task_loaded) return;
+    var have = global.task_stage[_row];
+    if (have <= 0) return;
+    var n = _one ? 1 : have;
+    global.task_stage[_row] -= n;
+    obj_inventory.drag_from = -10 - _row;                       // below -1 = it didn't come from an inventory slot. this one remembers its row
+    obj_inventory.drag_item = { item: global.task_rows[_row].item, count: n };
+    obj_inventory.held_by_button = !_one;                       // a left press can become a drag
+}
+
+// asks for the reward (a totem piece). it arrives on your cursor
+function task_request_reward() {
+    if (!global.task_loaded) return;
+    if (!global.task_done) { base_say("Complete the objective to unlock this."); return; }
+    if (global.task_reward_taken) { base_say("The reward has already been taken."); return; }
+    var b = buffer_create(4, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 37);
+    buffer_write(b, buffer_u8, global.task_bid);
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// ---- server side ----
+// rolls every base's requirements. called once when the host starts the game
+function server_register_bases() {
+    with (obj_server) ds_map_clear(base_tasks);
+    var list = structures_generate(global.world_seed);
+    for (var i = 0; i < array_length(list); i++) {
+        var s = list[i];
+        if (string_copy(s.type, 1, 5) != "base_" || s.type == "base_start") continue;
+
+        var kind = string_copy(s.type, 6, string_length(s.type) - 5);     // "small", "medium" or "large"
+        var special = variable_struct_exists(s, "special") && s.special;
+        var def = base_defs(kind, special);
+
+        var needs = [];
+        for (var n = 0; n < array_length(def.need); n++) {
+            var e = def.need[n];
+            array_push(needs, { item: e.item, need: irandom_range(e.lo, e.hi), have: 0 });
+        }
+        obj_server.base_tasks[? i + 1] = { kind: kind, special: special, x: s.x, y: s.y, needs: needs, done: false, reward_taken: false, chest: undefined };
+    }
+}
+
+// a base's requirements, progress and chest. to everyone, or to one player
+function server_send_base_task(_bid, _socket = -1) {
+    var t = obj_server.base_tasks[? _bid];
+    if (is_undefined(t)) return;
+    server_ensure_chest(t);
+
+    var b = buffer_create(256, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 31);
+    buffer_write(b, buffer_u8, _bid);
+    buffer_write(b, buffer_u8, t.done ? 1 : 0);
+    buffer_write(b, buffer_u8, t.reward_taken ? 1 : 0);
+    buffer_write(b, buffer_u8, array_length(t.needs));
+    for (var i = 0; i < array_length(t.needs); i++) {
+        buffer_write(b, buffer_string, t.needs[i].item);
+        buffer_write(b, buffer_u16, t.needs[i].need);
+        buffer_write(b, buffer_u16, t.needs[i].have);
+    }
+    for (var c = 0; c < CHEST_SLOTS; c++) {
+        var s = t.chest[c];
+        if (is_struct(s)) {
+            buffer_write(b, buffer_u8, 1);
+            buffer_write(b, buffer_string, s.item);
+            buffer_write(b, buffer_u16, s.count);
+        } else {
+            buffer_write(b, buffer_u8, 0);
+        }
+    }
+    if (_socket == -1) server_broadcast(b);
+    else network_send_packet(_socket, b, buffer_tell(b));
     buffer_delete(b);
 }

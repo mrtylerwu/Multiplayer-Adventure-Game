@@ -379,6 +379,18 @@ switch (async_load[? "type"]) {
 				        server_send_base_task(lk_id);
 				    }
 				    break;
+					
+				case 37: // BASE TASK: a player takes the reward from an objective base
+				    var rw_id = buffer_read(buff, buffer_u8);
+				    var rw_t = base_tasks[? rw_id];
+				    var rw_pos = positions[? sender];
+				    if (!is_undefined(rw_t) && !is_undefined(rw_pos) && rw_t.special && rw_t.done && !rw_t.reward_taken
+				        && point_distance(rw_pos[0], rw_pos[1], rw_t.x, rw_t.y) <= 600) {
+				        rw_t.reward_taken = true;                                              // the first one to ask gets it
+				        server_send_items(sender, base_reward_item(rw_t.kind), 1, 1);          // onto their cursor
+				        server_send_base_task(rw_id);                                          // the slot empties for everyone
+				    }
+				    break;
             }
         }
         break;

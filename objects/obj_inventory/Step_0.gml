@@ -43,11 +43,13 @@ var over_left = false;
 var asm_hover = -1;       // starter base: the assembly slot under the mouse
 var task_hover = -1;      // task base: the deposit slot under the mouse
 var chest_hover = -1;     // task base: the chest slot under the mouse
+var out_hover = false;    // task base: the reward slot
 if (global.base_gui_open) {
     over_asm = point_in_rectangle(mx, my, global.asm_x, global.asm_y, global.asm_x + global.asm_w, global.asm_y + global.asm_h);
     if (global.ui_mode == 2) {
         task_hover = task_slot_at(mx, my);
         chest_hover = chest_slot_at(mx, my);
+        out_hover = global.task_special && task_out_at(mx, my);
         over_left = point_in_rectangle(mx, my, global.left_x, global.left_y, global.left_x + global.left_w, global.left_y + global.left_h);
     } else {
         asm_hover = base_slot_at(mx, my);
@@ -76,9 +78,11 @@ if (mouse_check_button_pressed(mb_left)) {
             global.inv_slots[hover_slot] = -1;
             held_by_button = true;
         } else if (task_hover != -1) {
-            task_unstage(task_hover, true);                     // take everything staged in that slot back
+            task_pick_up(task_hover, false);                    // lift what's staged in that slot onto the cursor
         } else if (chest_hover != -1) {
-            chest_request_take(chest_hover, false);             // take the whole stack out of the chest
+            chest_request_take(chest_hover, false);             // lift the stack out of the chest
+        } else if (out_hover) {
+            task_request_reward();                              // the reward lands on your cursor
         }
     } else if (!over_ui) {
         // carrying a stack, clicked outside every panel: drop the whole stack
@@ -110,6 +114,8 @@ if (mouse_check_button_pressed(mb_left)) {
             drag_from = -1;
             drag_item = -1;
         }
+    } else if (out_hover) {
+        base_say("That slot only gives a reward.");
     } else if (hover_slot != -1) {
         place_held(hover_slot);
     }
@@ -134,10 +140,13 @@ if (mouse_check_button_released(mb_left) && held_by_button) {
                 base_say("Put the totem in your inventory.");
             }
         } else if (task_hover != -1) {
-            var staged_d = task_stage_add(task_hover, drag_item.item, drag_item.count);
-            drag_item.count -= staged_d;
-            if (drag_item.count > 0) return_held();            // whatever didn't fit goes back
-            else { drag_from = -1; drag_item = -1; }
+            // released on the slot it was lifted from = a click, so nothing happens here
+            if (drag_from != -10 - task_hover) {
+                var staged_d = task_stage_add(task_hover, drag_item.item, drag_item.count);
+                drag_item.count -= staged_d;
+                if (drag_item.count > 0) return_held();        // whatever didn't fit goes back
+                else { drag_from = -1; drag_item = -1; }
+            }
         } else if (chest_hover != -1) {
             var sent_d = chest_request_put(chest_hover, drag_item.item, drag_item.count);
             drag_item.count -= sent_d;
@@ -146,7 +155,10 @@ if (mouse_check_button_released(mb_left) && held_by_button) {
         } else if (hover_slot != -1 && hover_slot != drag_from) {
             place_held(hover_slot);                            // classic drag and drop
         }
-        // released on its own slot: that was a click, so it keeps following the cursor
+
+        // released without dropping it anywhere: that was a click
+        if (drag_from != -1 && !ITEM_CLICK_CARRY) return_held();   // drag-only mode: a plain click puts it back
+        // (click-carry mode: it keeps following the cursor until you click a slot)
     }
 }
 
@@ -178,8 +190,8 @@ if (mouse_check_button_pressed(mb_right)) {
             held_by_button = false;
         }
     } else if (!holding && task_hover != -1) {
-        task_unstage(task_hover, false);                                      // take one staged item back
+        task_pick_up(task_hover, true);                                       // lift one staged item
     } else if (!holding && chest_hover != -1) {
-        chest_request_take(chest_hover, true);                                // take one out of the chest
+        chest_request_take(chest_hover, true);                                // lift one out of the chest
     }
 }
