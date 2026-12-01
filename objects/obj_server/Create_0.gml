@@ -18,7 +18,9 @@ world_enemies = ds_map_create();
 next_enemy_id = 1;
 
 // Enemy spawning settings
-max_enemies = 10;
+max_enemies = 100;
+enemy_spawn_timer = 0;
+enemy_spawn_interval = 15 * room_speed;
 
 base_mask = 0;        // which totem pieces are placed, and whether it's restored
 base_x = 0;

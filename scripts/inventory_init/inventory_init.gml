@@ -135,7 +135,7 @@ function server_spawn_enemy(_enemy_type, _x, _y, _broadcast) {
             };
 
             world_enemies[? eid] = e;
-
+			show_debug_message("SERVER SPAWNED: " + _enemy_type);
             // Tell all connected clients about the enemy
             if (_broadcast) {
                 var b = buffer_create(32, buffer_grow, 1);
@@ -154,10 +154,17 @@ function server_spawn_enemy(_enemy_type, _x, _y, _broadcast) {
 
 // Spawn the starting enemies
 function server_init_enemies() {
-    repeat (5) {
-        var p = world_random_land_point(1);
 
+    // Spawn 18 aphids
+    repeat (18) {
+        var p = world_random_land_point(1);
         server_spawn_enemy("aphid", p.x, p.y, false);
+    }
+
+    // Spawn 2 Mastiffs
+    repeat (2) {
+        var m = world_random_land_point(1);
+        server_spawn_enemy("mastiff", m.x, m.y, false);
     }
 }
 

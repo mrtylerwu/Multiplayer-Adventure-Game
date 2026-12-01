@@ -210,7 +210,7 @@ switch (async_load[? "type"]) {
 				        var hr_power = tool_power(hr_tool, hr_res.type);   // 0 if this tool can't harm it
 				        if (hr_power > 0 && point_distance(hr_pos[0], hr_pos[1], hr_res.x, hr_res.y) <= 260) {
 				            hr_res.hp -= hr_power;
-				            var hr_b = buffer_create(16, buffer_grow, 1);
+				            var hr_b = buffer_create(16, buffer_grow, 1); 
 				            if (hr_res.hp > 0) {
 				                buffer_write(hr_b, buffer_u8, 20);              // new health, for everyone
 				                buffer_write(hr_b, buffer_u32, hr_id);

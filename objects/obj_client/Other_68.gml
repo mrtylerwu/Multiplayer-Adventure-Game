@@ -123,16 +123,28 @@ switch (async_load[? "type"]) {
                 case 16: // an enemy appeared
                     var eid = buffer_read(buff, buffer_u32);
                     var etype = buffer_read(buff, buffer_string);
+					show_debug_message("CLIENT RECEIVED ENEMY: " + etype);
                     var ex = buffer_read(buff, buffer_f32);
                     var ey = buffer_read(buff, buffer_f32);
 
                     if (room == rm_game && !ds_map_exists(world_enemies, eid)) {
-                        if (etype == "aphid") {
-                            var enemy = instance_create_layer(ex, ey, "Instances", Obj_corruptAphids);
-                            enemy.net_id = eid;
-                            world_enemies[? eid] = enemy;
-                        }
-                    }
+						var enemy;
+
+						if (etype == "aphid") {
+							enemy = instance_create_layer(ex, ey, "Instances", Obj_corruptAphids);
+						}
+						else if (etype == "mastiff") {
+							enemy = instance_create_layer(ex, ey, "Instances", Obj_corruptMastiff);
+						}
+						else if (etype == "gungler"){
+							enemy = instance_create_layer(ex,ey, "Instances", Obj_corruptGungler);
+						}
+
+						if (instance_exists(enemy)) {
+							enemy.net_id = eid;
+							world_enemies[? eid] = enemy;
+						}
+					}
                     break;
 
                 case 17: // you got hit by another player

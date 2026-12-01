@@ -1,3 +1,29 @@
+// Recurring enemy spawning
+if (room == rm_game) {
+    enemy_spawn_timer++;
+
+    if (enemy_spawn_timer >= enemy_spawn_interval) {
+        enemy_spawn_timer = 0;
+
+        if (ds_map_size(world_enemies) < max_enemies) {
+            var p = world_random_land_point(1);
+            var enemy_type;
+			var spawn_roll = irandom(99);
+
+			if (spawn_roll <= 40) {
+				enemy_type = "gungler";
+			}
+			else if (spawn_roll <= 89 && spawn_roll > 40) {
+				enemy_type = "mastiff";
+			}
+			else {
+				enemy_type = "aphid";
+			}
+
+            server_spawn_enemy(enemy_type, p.x, p.y, true);
+        }
+    }
+}
 // the win: the totem is restored, and every connected player is inside the extraction zone
 if (game_won || (base_mask & 8) == 0) exit;
 
