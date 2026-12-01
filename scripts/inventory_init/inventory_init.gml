@@ -213,7 +213,7 @@ function server_init_world() {
 
 function tools_init() {
     global.tool_list = [
-        { name: "Sword",       tip_angle: 45, sprite: spr_sword,       swing_arc: 40, swing_time: 40, reach: 80, power: { player: 5, enemy: 10, tree: 2, rock: 2 } },
+        { name: "Sword",       tip_angle: 45, sprite: spr_sword,       swing_arc: 40, swing_time: 40, reach: 80, power: { player: 5, enemy: 5, tree: 2, rock: 2 } },
         { name: "Axe",         tip_angle: 45, sprite: spr_axe,         swing_arc: 40, swing_time: 40, reach: 80, power: { player: 3, enemy: 3,  tree: 5, rock: 2 } },
         { name: "Pickaxe",     tip_angle: 45, sprite: spr_pickaxe,     swing_arc: 40, swing_time: 40, reach: 80, power: { player: 3, enemy: 3,  tree: 2, rock: 5 } },
         { name: "Fishing Rod", tip_angle: 45, sprite: spr_fishing_rod, swing_arc: 20, swing_time: 20, reach: 80, power: { player: 1 } }

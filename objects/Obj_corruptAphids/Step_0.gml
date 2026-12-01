@@ -45,6 +45,17 @@ if (instance_exists(obj_player)) {
     if (!is_chasing && player_distance <= detection_radius) {
         is_chasing = true;
     }
+	
+	// Aphids and Mastiffs face their movement direction
+	if (object_index == Obj_corruptAphids || object_index == Obj_corruptMastiff) {
+
+	    if (is_chasing || is_dashing) {
+	        image_angle = point_direction(x, y, obj_player.x, obj_player.y) - 90;
+	    }
+	    else {
+	        image_angle = roam_direction - 90;
+	    }
+	}
 
     // Stop chasing when player gets too far away
     if (is_chasing && player_distance > chase_limit) {

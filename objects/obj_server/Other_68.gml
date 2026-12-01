@@ -288,6 +288,16 @@ switch (async_load[? "type"]) {
 				    if (bd_slot < 3 && (base_mask & (1 << bd_slot)) == 0 && (base_mask & 8) == 0
 				        && !is_undefined(bd_pos) && point_distance(bd_pos[0], bd_pos[1], base_x, base_y) <= 500) {
 				        base_mask |= (1 << bd_slot);
+						
+						// Increase enemy difficulty based on totem pieces placed
+						var placed_count = 0;
+
+						if ((base_mask & 1) != 0) placed_count++;
+						if ((base_mask & 2) != 0) placed_count++;
+						if ((base_mask & 4) != 0) placed_count++;
+
+						max_enemies = 100 + (placed_count * 25);
+						enemy_spawn_interval = (15 - (placed_count * 3)) * room_speed;
 
 				        var bd_b = buffer_create(4, buffer_grow, 1);   // tells the placer to take it out of their bag
 				        buffer_write(bd_b, buffer_u8, 25);
