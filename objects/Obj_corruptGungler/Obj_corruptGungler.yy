@@ -6,7 +6,7 @@
   "name":"Obj_corruptGungler",
   "overriddenProperties":[
     {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"hp","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"100",},
-    {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"base_speed","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"3",},
+    {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"base_speed","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"4",},
     {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"dmg","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"20",},
   ],
   "parent":{

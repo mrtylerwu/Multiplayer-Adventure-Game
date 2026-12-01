@@ -237,7 +237,43 @@ switch (async_load[? "type"]) {
 				            buffer_delete(hr_b);
 				        }
 				    }
-				    break;					
+				    break;
+				
+				case 28: // a player hit an enemy
+				    var eh_id = buffer_read(buff, buffer_u32);
+				    var eh_tool = buffer_read(buff, buffer_u8);
+				    var eh_x = buffer_read(buff, buffer_f32);
+				    var eh_y = buffer_read(buff, buffer_f32);
+
+				    var eh_enemy = world_enemies[? eh_id];
+				    var eh_pos = positions[? sender];
+
+				    if (!is_undefined(eh_enemy) && !is_undefined(eh_pos)) {
+				        var eh_power = tool_power(eh_tool, "enemy");
+
+				        if (eh_power > 0 && eh_enemy.hp > 0 &&
+				            point_distance(eh_pos[0], eh_pos[1], eh_x, eh_y) <= 260) {
+
+				            eh_enemy.hp -= eh_power;
+
+				            var eh_b = buffer_create(16, buffer_grow, 1);
+
+				            if (eh_enemy.hp > 0) {
+				                buffer_write(eh_b, buffer_u8, 29);
+				                buffer_write(eh_b, buffer_u32, eh_id);
+				                buffer_write(eh_b, buffer_f32, eh_enemy.hp);
+				            }
+				            else {
+				                buffer_write(eh_b, buffer_u8, 30);
+				                buffer_write(eh_b, buffer_u32, eh_id);
+				                ds_map_delete(world_enemies, eh_id);
+				            }
+
+				            server_broadcast(eh_b);
+				            buffer_delete(eh_b);
+				        }
+				    }
+				    break;
 					
 				case 22: // TOTEM: someone holds the complete totem, so tell everyone
 				    var win_b = buffer_create(4, buffer_grow, 1);

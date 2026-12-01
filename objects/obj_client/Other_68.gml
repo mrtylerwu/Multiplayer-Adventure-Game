@@ -173,6 +173,30 @@ switch (async_load[? "type"]) {
                     }
                     ds_map_delete(resource_nodes, gone_id);
                     break;
+				
+				case 29: // an enemy's health changed
+				    var enemy_hp_id = buffer_read(buff, buffer_u32);
+				    var enemy_hp_val = buffer_read(buff, buffer_f32);
+
+				    var enemy_inst = world_enemies[? enemy_hp_id];
+
+				    if (!is_undefined(enemy_inst) && instance_exists(enemy_inst)) {
+				        enemy_inst.total_health = enemy_hp_val;
+				        enemy_inst.hurt_timer = 10;
+				    }
+				    break;
+
+				case 30: // an enemy was killed
+				    var dead_enemy_id = buffer_read(buff, buffer_u32);
+
+				    var dead_enemy = world_enemies[? dead_enemy_id];
+
+				    if (!is_undefined(dead_enemy) && instance_exists(dead_enemy)) {
+				        with (dead_enemy) instance_destroy();
+				    }
+
+				    ds_map_delete(world_enemies, dead_enemy_id);
+				    break;
 					
 				case 23: // TOTEM: someone holds the complete totem, so everyone wins
 				    if (room != rm_win) room_goto(rm_win);
