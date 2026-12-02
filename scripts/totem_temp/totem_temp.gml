@@ -1,6 +1,7 @@
 // scr_totem_temp: temporary win condition for the progress check-in
 #macro TOTEM_ON true
 #macro TOTEM_AUTOWIN false   // true = holding all three pieces wins instantly (the old test)
+#macro TOTEM_PIECES_AT_SPAWN false   // true = the three test pieces also lie on the ground near the spawn
 
 // adds the four totem items to the item list (called from inventory_init)
 function totem_register_items() {
@@ -14,7 +15,7 @@ function totem_register_items() {
 
 // server only: places the three pieces near the center of the map, spread around it
 function totem_spawn_pieces() {
-    if (!TOTEM_ON) return;
+    if (!TOTEM_ON || !TOTEM_PIECES_AT_SPAWN) return;
     var base_angle = random(360);
     for (var i = 1; i <= 3; i++) {
         var placed = false;

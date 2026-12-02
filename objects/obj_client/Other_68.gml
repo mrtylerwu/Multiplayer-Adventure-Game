@@ -174,7 +174,7 @@ switch (async_load[? "type"]) {
                     ds_map_delete(resource_nodes, gone_id);
                     break;
 				
-				case 29: // an enemy's health changed
+				case 60: // an enemy's health changed
 				    var enemy_hp_id = buffer_read(buff, buffer_u32);
 				    var enemy_hp_val = buffer_read(buff, buffer_f32);
 
@@ -187,6 +187,8 @@ switch (async_load[? "type"]) {
 				    break;
 
 				case 30: // an enemy was killed
+                    
+                    show_debug_message("PACKET 30 RECEIVED - size: " + string(size) + ", position: " + string(buffer_tell(buff)));
 				    var dead_enemy_id = buffer_read(buff, buffer_u32);
 
 				    var dead_enemy = world_enemies[? dead_enemy_id];
@@ -202,18 +204,100 @@ switch (async_load[? "type"]) {
 				    if (room != rm_win) room_goto(rm_win);
 				    break;
 					
-				case 25: // BASE: the server accepted your totem piece
-				    var bp_slot = buffer_read(buff, buffer_u8);
-				    inv_take("totem" + string(bp_slot + 1), 1);
+				case 25: // BASE: the server didn't accept your piece, so you get it back
+				    var rj_piece = buffer_read(buff, buffer_u8);
+				    var rj_left = inventory_add("totem" + string(rj_piece), 1);
+				    if (rj_left > 0) drop_item("totem" + string(rj_piece), rj_left);
 				    break;
 
-				case 26: // BASE: what's placed in the base changed
-				    global.base_mask = buffer_read(buff, buffer_u8);
+				case 26: // BASE: what's in the base changed
+				    var bs_a = buffer_read(buff, buffer_u8);
+				    var bs_b = buffer_read(buff, buffer_u8);
+				    var bs_c = buffer_read(buff, buffer_u8);
+				    global.base_slots = [bs_a, bs_b, bs_c];
+				    global.base_restored = (buffer_read(buff, buffer_u8) == 1);
+				    global.base_output = (buffer_read(buff, buffer_u8) == 1);
 				    break;
-
+					
+				case 29: // BASE: you took the finished totem. it's on your cursor now
+				    var tt_taken = false;
+				    if (instance_exists(obj_inventory)) {
+				                if (obj_inventory.drag_from == -1 && (ITEM_CLICK_CARRY || mouse_check_button(mb_left))) {
+				            obj_inventory.drag_from = -2;      // -2 = it came from the base, not from an inventory slot
+				            obj_inventory.drag_item = { item: "totem", count: 1 };
+				            obj_inventory.held_by_button = mouse_check_button(mb_left);   // still holding the button = a drag, otherwise it sticks to the cursor
+				            tt_taken = true;
+				        }
+				    }
+				    if (!tt_taken) {
+				        var tt_left = inventory_add("totem", 1);           // your hands were full: straight into the bag
+				        if (tt_left > 0) drop_item("totem", tt_left);
+				    }
+				    break;
+					
                 default:
                     buffer_seek(buff, buffer_seek_start, size);
                     break;
+					
+				case 31: // BASE TASK: a base's requirements, progress and chest
+				    var ts_id = buffer_read(buff, buffer_u8);
+				    var ts_done = (buffer_read(buff, buffer_u8) == 1);
+				    var ts_taken = (buffer_read(buff, buffer_u8) == 1);
+				    var ts_n = buffer_read(buff, buffer_u8);
+				    var ts_rows = [];
+				    for (var ts_i = 0; ts_i < ts_n; ts_i++) {
+				        var ts_item = buffer_read(buff, buffer_string);
+				        var ts_need = buffer_read(buff, buffer_u16);
+				        var ts_have = buffer_read(buff, buffer_u16);
+				        array_push(ts_rows, { item: ts_item, need: ts_need, have: ts_have });
+				    }
+				    var ts_chest = array_create(CHEST_SLOTS, -1);
+				    for (var ts_c = 0; ts_c < CHEST_SLOTS; ts_c++) {
+				        if (buffer_read(buff, buffer_u8) == 1) {
+				            var ts_ci = buffer_read(buff, buffer_string);
+				            var ts_cn = buffer_read(buff, buffer_u16);
+				            ts_chest[ts_c] = { item: ts_ci, count: ts_cn };
+				        }
+				    }
+				    // only the base screen that is open cares
+				    if (ts_id == global.task_bid) {
+				        global.task_rows = ts_rows;
+				        global.task_done = ts_done;
+				        global.task_reward_taken = ts_taken;
+				        global.task_chest = ts_chest;
+				        if (array_length(global.task_stage) != ts_n) global.task_stage = array_create(ts_n, 0);
+				        global.task_loaded = true;
+				    }
+				    break;
+
+				case 34: // BASE TASK: the server gives you items back (a refund, or a stack from the chest)
+				    var it_kind = buffer_read(buff, buffer_u8);
+				    var it_item = buffer_read(buff, buffer_string);
+				    var it_amt = buffer_read(buff, buffer_u16);
+				    var it_placed = false;
+				        if (it_kind == 1 && instance_exists(obj_inventory) && obj_inventory.drag_from == -1 && (ITEM_CLICK_CARRY || mouse_check_button(mb_left))) {
+				        obj_inventory.drag_from = -2;                       // -2 = it came from outside the inventory
+				        obj_inventory.drag_item = { item: it_item, count: it_amt };
+				        obj_inventory.held_by_button = mouse_check_button(mb_left);   // still holding the button = a drag, otherwise it sticks to the cursor
+				        it_placed = true;
+				    }
+				    if (!it_placed) {
+				        var it_left = inventory_add(it_item, it_amt);
+				        if (it_left > 0) drop_item(it_item, it_left);
+				    }
+				    break;
+
+				case 36: // BASE TASK: a base was completed
+				    var cm_id = buffer_read(buff, buffer_u8);
+				    for (var cm_i = 0; cm_i < instance_number(obj_structure); cm_i++) {
+				        var cm_b = instance_find(obj_structure, cm_i);
+				        if (cm_b.base_id == cm_id) {
+				            cm_b.completed = true;
+				            cm_b.map_visible = true;          // and it shows on everyone's map, found or not
+				            cm_b.special_found = true;
+				        }
+				    }
+				    break;
             }
         }
         break;

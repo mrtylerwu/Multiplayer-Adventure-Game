@@ -22,12 +22,23 @@ max_enemies = 100;
 enemy_spawn_timer = 0;
 enemy_spawn_interval = 15 * room_speed;
 
-base_mask = 0;        // which totem pieces are placed, and whether it's restored
+// Totem placement tracking
+base_mask = 0;
+base_slots = [0, 0, 0];
+base_restored = false;
+base_output = false;
+
+// Base coordinates
 base_x = 0;
 base_y = 0;
+
+// Extraction tracking
 extract_x = 0;
 extract_y = 0;
 extract_timer = 0;
 game_won = false;
 
 init_log = "server_init_world has NOT run";
+
+// Base objectives
+base_tasks = ds_map_create();

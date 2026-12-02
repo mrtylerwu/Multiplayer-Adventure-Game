@@ -1,6 +1,8 @@
 // Draw GUI
 if (!instance_exists(obj_player)) exit;
 
+draw_text(20, 450, "ui_mode " + string(global.ui_mode) + "   task_bid " + string(global.task_bid) + "   base_gui_open " + string(global.base_gui_open));
+
 var hx = hud_x;
 var bw = 240;      // your bar
 var bh = 22;
@@ -193,6 +195,11 @@ if (dbg_show) {
         array_push(L, "IN GAME: " + pk.item_id + " at " + string(round(pk.x)) + ", " + string(round(pk.y)));
     }
     if (shown_totem == 0) array_push(L, "IN GAME: totem pieces NONE");
+	    array_push(L, "bases: small " + string(instance_number(obj_base_small)) + "  medium " + string(instance_number(obj_base_medium)) + "  large " + string(instance_number(obj_base_large)));
+    for (var sb2 = 0; sb2 < instance_number(obj_structure); sb2++) {
+        var sbi = instance_find(obj_structure, sb2);
+        if (sbi.is_special) array_push(L, "OBJECTIVE " + object_get_name(sbi.object_index) + " at " + string(round(sbi.x)) + ", " + string(round(sbi.y)) + "   found " + string(sbi.special_found));
+    }
 
             // draw it in the bottom-right corner, growing upward
     draw_set_halign(fa_right);

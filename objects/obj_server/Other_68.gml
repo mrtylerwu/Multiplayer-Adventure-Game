@@ -4,6 +4,7 @@ last_type = async_load[? "type"];
 switch (async_load[? "type"]) {
     case network_type_connect:
         ds_list_add(clients, async_load[? "socket"]);
+		
         break;
 
     case network_type_disconnect:
@@ -239,9 +240,10 @@ switch (async_load[? "type"]) {
 				    }
 				    break;
 				
-				case 28: // a player hit an enemy
+				case 38: // a player hit an enemy
 				    var eh_id = buffer_read(buff, buffer_u32);
 				    var eh_tool = buffer_read(buff, buffer_u8);
+					
 				    var eh_x = buffer_read(buff, buffer_f32);
 				    var eh_y = buffer_read(buff, buffer_f32);
 
@@ -259,7 +261,7 @@ switch (async_load[? "type"]) {
 				            var eh_b = buffer_create(16, buffer_grow, 1);
 
 				            if (eh_enemy.hp > 0) {
-				                buffer_write(eh_b, buffer_u8, 29);
+				                buffer_write(eh_b, buffer_u8, 60);
 				                buffer_write(eh_b, buffer_u32, eh_id);
 				                buffer_write(eh_b, buffer_f32, eh_enemy.hp);
 				            }
@@ -282,16 +284,29 @@ switch (async_load[? "type"]) {
 				    buffer_delete(win_b);
 				    break;
 					
-				case 24: // BASE: a player wants to place a totem piece
-				    var bd_slot = buffer_read(buff, buffer_u8);
-				    var bd_pos = positions[? sender];
-				    if (bd_slot < 3 && (base_mask & (1 << bd_slot)) == 0 && (base_mask & 8) == 0
-				        && !is_undefined(bd_pos) && point_distance(bd_pos[0], bd_pos[1], base_x, base_y) <= 500) {
-				        base_mask |= (1 << bd_slot);
-						
-						// Increase enemy difficulty based on totem pieces placed
-						var placed_count = 0;
+				
+				case 24: // BASE: a player wants to put a totem piece in an assembly slot
+					var bd_slot = buffer_read(buff, buffer_u8);
+					var bd_piece = buffer_read(buff, buffer_u8);
+					var bd_pos = positions[? sender];
 
+					var bd_ok = (bd_slot < 3 && bd_piece >= 1 && bd_piece <= 3
+						&& base_slots[bd_slot] == 0 && !base_restored
+						&& !is_undefined(bd_pos) && point_distance(bd_pos[0], bd_pos[1], base_x, base_y) <= 500);
+
+					if (bd_ok) {
+						for (var bd_i = 0; bd_i < 3; bd_i++) {
+							if (base_slots[bd_i] == bd_piece) bd_ok = false;
+						}
+					}
+
+					if (bd_ok) {
+						base_slots[bd_slot] = bd_piece;
+
+						// Track placed pieces for enemy difficulty progression
+						base_mask |= (1 << bd_slot);
+
+						var placed_count = 0;
 						if ((base_mask & 1) != 0) placed_count++;
 						if ((base_mask & 2) != 0) placed_count++;
 						if ((base_mask & 4) != 0) placed_count++;
@@ -299,29 +314,157 @@ switch (async_load[? "type"]) {
 						max_enemies = 100 + (placed_count * 25);
 						enemy_spawn_interval = (15 - (placed_count * 3)) * room_speed;
 
-				        var bd_b = buffer_create(4, buffer_grow, 1);   // tells the placer to take it out of their bag
-				        buffer_write(bd_b, buffer_u8, 25);
-				        buffer_write(bd_b, buffer_u8, bd_slot);
-				        network_send_packet(sender, bd_b, buffer_tell(bd_b));
-				        buffer_delete(bd_b);
+						server_send_base_state();
+					} else {
+						var bd_b = buffer_create(4, buffer_grow, 1);
+						buffer_write(bd_b, buffer_u8, 25);
+						buffer_write(bd_b, buffer_u8, bd_piece);
+						network_send_packet(sender, bd_b, buffer_tell(bd_b));
+						buffer_delete(bd_b);
+						server_send_base_state(sender);
+					}
+					break;
 
-				        server_send_base_state();                      // everyone sees the new slot
+				case 27: // BASE: a player pressed Assemble
+				    var as_pos = positions[? sender];
+				    var as_have = [false, false, false, false];
+				    for (var as_i = 0; as_i < 3; as_i++) {
+				        if (base_slots[as_i] >= 1 && base_slots[as_i] <= 3) as_have[base_slots[as_i]] = true;
 				    }
-				    break;
-
-				case 27: // BASE: a player pressed Restore
-				    var rs_pos = positions[? sender];
-				    if ((base_mask & 7) == 7 && (base_mask & 8) == 0
-				        && !is_undefined(rs_pos) && point_distance(rs_pos[0], rs_pos[1], base_x, base_y) <= 500) {
-				        base_mask |= 8;
+				    if (!base_restored && as_have[1] && as_have[2] && as_have[3]
+				        && !is_undefined(as_pos) && point_distance(as_pos[0], as_pos[1], base_x, base_y) <= 500) {
+				        base_slots = [0, 0, 0];          // the three pieces are used up
+				        base_restored = true;            // the totem has been assembled
+						base_mask |= 8;
+				        base_output = true;              // and it's waiting in the fourth slot
 				        server_send_base_state();
 				    }
 				    break;
+					
+				case 28: // BASE: a player takes the finished totem
+				    var tk_pos = positions[? sender];
+				    if (base_output && !is_undefined(tk_pos) && point_distance(tk_pos[0], tk_pos[1], base_x, base_y) <= 500) {
+				        base_output = false;
 
-                default: // unknown message: skip the rest of this packet
+				        var tk_b = buffer_create(4, buffer_grow, 1);   // only the player who clicked first gets it
+				        buffer_write(tk_b, buffer_u8, 29);
+				        network_send_packet(sender, tk_b, buffer_tell(tk_b));
+				        buffer_delete(tk_b);
+
+				        server_send_base_state();                      // the fourth slot empties for everyone
+				    }
+				    break;
+					
+					
+				case 40: // BASE TASK: a player opened a base screen
+				    var ob_id = buffer_read(buff, buffer_u8);					
+				    if (!is_undefined(base_tasks[? ob_id])) {
+						
+						server_send_base_task(ob_id, sender);
+					}
+				    break;
+
+				case 32: // BASE TASK: a player puts items into the chest
+				    var cp_id = buffer_read(buff, buffer_u8);
+				    var cp_slot = buffer_read(buff, buffer_u8);
+				    var cp_item = buffer_read(buff, buffer_string);
+				    var cp_amt = buffer_read(buff, buffer_u16);
+				    var cp_t = base_tasks[? cp_id];
+				    var cp_pos = positions[? sender];
+				    var cp_taken = 0;
+
+				    if (!is_undefined(cp_t) && !is_undefined(cp_pos) && cp_slot < CHEST_SLOTS
+				        && variable_struct_exists(global.item_db, cp_item)
+				        && point_distance(cp_pos[0], cp_pos[1], cp_t.x, cp_t.y) <= 600) {
+				        server_ensure_chest(cp_t);
+				        var cp_max = global.item_db[$ cp_item].max_stack;
+				        var cp_cur = cp_t.chest[cp_slot];
+				        if (!is_struct(cp_cur)) {
+				            cp_taken = min(cp_amt, cp_max);
+				            cp_t.chest[cp_slot] = { item: cp_item, count: cp_taken };
+				        } else if (cp_cur.item == cp_item) {
+				            cp_taken = min(cp_amt, cp_max - cp_cur.count);
+				            cp_cur.count += cp_taken;
+				        }
+				    }
+
+				    if (cp_taken < cp_amt) server_send_items(sender, cp_item, cp_amt - cp_taken, 0);   // what didn't fit goes back to the player
+				    if (cp_taken > 0) server_send_base_task(cp_id);                                    // everyone sees the new contents
+				    break;
+
+				case 33: // BASE TASK: a player takes items out of the chest
+				    var ct_id = buffer_read(buff, buffer_u8);
+				    var ct_slot = buffer_read(buff, buffer_u8);
+				    var ct_one = buffer_read(buff, buffer_u8);
+				    var ct_t = base_tasks[? ct_id];
+				    var ct_pos = positions[? sender];
+
+				    if (!is_undefined(ct_t) && !is_undefined(ct_pos) && ct_slot < CHEST_SLOTS
+				        && point_distance(ct_pos[0], ct_pos[1], ct_t.x, ct_t.y) <= 600) {
+				        server_ensure_chest(ct_t);
+				        var ct_cur = ct_t.chest[ct_slot];
+				        if (is_struct(ct_cur)) {
+				            var ct_n = (ct_one == 1) ? 1 : ct_cur.count;
+				            ct_n = min(ct_n, global.item_db[$ ct_cur.item].max_stack);   // never more than one stack at a time
+				            var ct_item = ct_cur.item;
+				            ct_cur.count -= ct_n;
+				            if (ct_cur.count <= 0) ct_t.chest[ct_slot] = -1;
+				            server_send_items(sender, ct_item, ct_n, 1);                  // onto their cursor
+				            server_send_base_task(ct_id);
+				        }
+				    }
+				    break;
+
+				case 35: // BASE TASK: a player locks in what they staged
+				    var lk_id = buffer_read(buff, buffer_u8);
+				    var lk_rows = buffer_read(buff, buffer_u8);
+				    var lk_t = base_tasks[? lk_id];
+				    var lk_pos = positions[? sender];
+				    var lk_ok = (!is_undefined(lk_t) && !is_undefined(lk_pos) && !lk_t.done
+				        && lk_rows == array_length(lk_t.needs)
+				        && point_distance(lk_pos[0], lk_pos[1], lk_t.x, lk_t.y) <= 600);
+
+				    for (var lk_i = 0; lk_i < lk_rows; lk_i++) {
+				        var lk_amt = buffer_read(buff, buffer_u16);      // always read, so the rest of the packet stays in step
+				        if (lk_amt <= 0) continue;
+				        if (lk_ok) {
+				            var lk_need = lk_t.needs[lk_i];
+				            var lk_take = min(lk_amt, max(0, lk_need.need - lk_need.have));
+				            lk_need.have += lk_take;
+				            if (lk_amt > lk_take) server_send_items(sender, lk_need.item, lk_amt - lk_take, 0);   // the extra goes back
+				        } else if (!is_undefined(lk_t) && lk_i < array_length(lk_t.needs)) {
+				            server_send_items(sender, lk_t.needs[lk_i].item, lk_amt, 0);                          // base complete or too far: all of it goes back
+				        }
+				    }
+
+				    if (lk_ok) {
+				        var lk_all = true;
+				        for (var lk_j = 0; lk_j < array_length(lk_t.needs); lk_j++) {
+				            if (lk_t.needs[lk_j].have < lk_t.needs[lk_j].need) lk_all = false;
+				        }
+				        if (lk_all) {
+				            lk_t.done = true;
+				            server_send_base_done(lk_id);      // the minimap updates for everyone
+				        }
+				        server_send_base_task(lk_id);
+				    }
+				    break;
+					
+				case 37: // BASE TASK: a player takes the reward from an objective base
+				    var rw_id = buffer_read(buff, buffer_u8);
+				    var rw_t = base_tasks[? rw_id];
+				    var rw_pos = positions[? sender];
+				    if (!is_undefined(rw_t) && !is_undefined(rw_pos) && rw_t.special && rw_t.done && !rw_t.reward_taken
+				        && point_distance(rw_pos[0], rw_pos[1], rw_t.x, rw_t.y) <= 600) {
+				        rw_t.reward_taken = true;                                              // the first one to ask gets it
+				        server_send_items(sender, base_reward_item(rw_t.kind), 1, 1);          // onto their cursor
+				        server_send_base_task(rw_id);                                          // the slot empties for everyone
+				    }
+				    break;
+
+				default: // unknown message: skip the rest of this packet
                     buffer_seek(buff, buffer_seek_start, size);
                     break;
-
             }
         }
         break;

@@ -569,7 +569,7 @@ function resources_generate(_seed) {
 
             var in_structure = false;
             for (var si = 0; si < array_length(blocked); si++) {
-                if (point_distance(gx, gy, blocked[si].x / CELL, blocked[si].y / CELL) < blocked[si].r + 2) in_structure = true;
+                if (point_distance(gx, gy, blocked[si].cx, blocked[si].cy) < blocked[si].r + 2) in_structure = true;
             }
             if (in_structure) continue;
 

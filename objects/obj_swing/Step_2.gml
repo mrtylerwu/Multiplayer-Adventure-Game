@@ -72,7 +72,7 @@ if (is_mine) {
 
             if (enemy_power > 0 && hit_inst.net_id >= 0) {
                 var eb = buffer_create(16, buffer_grow, 1);
-                buffer_write(eb, buffer_u8, 28);
+                buffer_write(eb, buffer_u8, 38);
                 buffer_write(eb, buffer_u32, hit_inst.net_id);
                 buffer_write(eb, buffer_u8, tool);
                 buffer_write(eb, buffer_f32, hit_inst.x);

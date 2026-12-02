@@ -5,12 +5,26 @@ if (view_current == 1) {
     if (map_visible) {
         var mm_s = view_wport[1] / camera_get_view_width(view_camera[1]);
         var mm_cy = y - sprite_height * 0.3;
-        var mm_h = 3 / mm_s;          // half the marker's size, in minimap pixels
-        var mm_o = 1 / mm_s;            // the outline
-        draw_set_color(c_black);
-        draw_rectangle(x - mm_h - mm_o, mm_cy - mm_h - mm_o, x + mm_h + mm_o, mm_cy + mm_h + mm_o, false);
-        draw_set_color(map_color);
-        draw_rectangle(x - mm_h, mm_cy - mm_h, x + mm_h, mm_cy + mm_h, false);
+
+        if (is_special && special_found) {
+            // an objective base that has been found: a diamond (dimmer once it's complete)
+            var mm_r = (completed ? 5 : 6.5) / mm_s;
+            var mm_ro = mm_r + 1.5 / mm_s;
+            draw_set_color(c_black);
+            draw_triangle(x, mm_cy - mm_ro, x - mm_ro, mm_cy, x + mm_ro, mm_cy, false);
+            draw_triangle(x, mm_cy + mm_ro, x - mm_ro, mm_cy, x + mm_ro, mm_cy, false);
+            draw_set_color(completed ? make_colour_rgb(95, 75, 120) : make_colour_rgb(190, 90, 255));
+            draw_triangle(x, mm_cy - mm_r, x - mm_r, mm_cy, x + mm_r, mm_cy, false);
+            draw_triangle(x, mm_cy + mm_r, x - mm_r, mm_cy, x + mm_r, mm_cy, false);
+        } else {
+            // an ordinary base: a small square (smaller and greyed once it's complete)
+            var mm_h = (completed ? map_size * 0.75 : map_size) / mm_s;
+            var mm_o = 1 / mm_s;
+            draw_set_color(c_black);
+            draw_rectangle(x - mm_h - mm_o, mm_cy - mm_h - mm_o, x + mm_h + mm_o, mm_cy + mm_h + mm_o, false);
+            draw_set_color(completed ? make_colour_rgb(85, 105, 85) : map_color);
+            draw_rectangle(x - mm_h, mm_cy - mm_h, x + mm_h, mm_cy + mm_h, false);
+        }
         draw_set_color(c_white);
     }
     exit;

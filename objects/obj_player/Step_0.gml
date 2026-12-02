@@ -108,5 +108,39 @@ if (keyboard_check_pressed(vk_f5) && instance_exists(obj_server)) {
     }
 }
 
+// TEMPORARY: F6 jumps to the next objective base
+if (keyboard_check_pressed(vk_f6)) {
+    var specials = [];
+    for (var bi = 0; bi < instance_number(obj_structure); bi++) {
+        var bb = instance_find(obj_structure, bi);
+        if (bb.is_special) array_push(specials, bb);
+    }
+    if (array_length(specials) > 0) {
+        dbg_special_i = (dbg_special_i + 1) mod array_length(specials);
+        x = specials[dbg_special_i].x + 500;
+        y = specials[dbg_special_i].y;
+    }
+}
+
+// TEMPORARY: F7 jumps to the next base of any kind
+if (keyboard_check_pressed(vk_f7)) {
+    if (!variable_instance_exists(id, "dbg_base_i")) dbg_base_i = -1;
+    var all_bases = [];
+    for (var ab = 0; ab < instance_number(obj_structure); ab++) {
+        var abi = instance_find(obj_structure, ab);
+        if (abi.has_task) array_push(all_bases, abi);
+    }
+    if (array_length(all_bases) > 0) {
+        dbg_base_i = (dbg_base_i + 1) mod array_length(all_bases);
+        x = all_bases[dbg_base_i].x + 500;
+        y = all_bases[dbg_base_i].y;
+    }
+}
+
+// TEMPORARY: F8 gives materials for testing bases
+if (keyboard_check_pressed(vk_f8)) {
+    var mats = ["wood", "stone", "vines", "ore"];
+    for (var mi = 0; mi < 4; mi++) inventory_add(mats[mi], 20);
+}
 
 depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand behind a tree
