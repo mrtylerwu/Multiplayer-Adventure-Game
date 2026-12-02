@@ -47,3 +47,18 @@ if (keyboard_check_pressed(vk_enter) && instance_exists(obj_server)) {
         buffer_delete(b);
     }
 }
+//Temporary test key for color changing
+if (keyboard_check_pressed(vk_f3)) {
+    var body_count = sprite_get_number(spr_avatarBody);
+    global.avatar_color_id = (global.avatar_color_id + 1) mod body_count;
+}
+
+if (keyboard_check_pressed(vk_f4)) {
+    var face_count = sprite_get_number(spr_avatarFace);
+    global.avatar_face_id = (global.avatar_face_id + 1) mod face_count;
+}
+
+if (keyboard_check_pressed(vk_f5)) {
+    var hair_count = sprite_get_number(spr_avatarHair);
+    global.avatar_hair_id = (global.avatar_hair_id + 1) mod hair_count;
+}
