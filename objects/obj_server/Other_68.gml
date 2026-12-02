@@ -25,7 +25,15 @@ switch (async_load[? "type"]) {
 
         // one packet can hold several messages, so read until it's empty
         while (buffer_tell(buff) < size) {
-            var msg_id = buffer_read(buff, buffer_u8);
+            var packet_start = buffer_tell(buff);
+			var msg_id = buffer_read(buff, buffer_u8);
+
+			show_debug_message(
+   				"SERVER | Packet ID: " + string(msg_id)
+   				+ " | Size: " + string(size)
+    			+ " | Start: " + string(packet_start)
+    			+ " | Remaining: " + string(size - buffer_tell(buff))
+			);
 
             switch (msg_id) {
 
@@ -88,9 +96,6 @@ switch (async_load[? "type"]) {
                     buffer_delete(hrb);
                     break;
 
-<<<<<<< HEAD
-                case 13: // a player wants to pick up an item
-=======
                 case 10: // a client is ready: send it the current world state
                     // Send all existing ground items
                     var k = ds_map_find_first(world_items);
@@ -150,7 +155,6 @@ switch (async_load[? "type"]) {
                     break;
 
                 case 13: // pickup request
->>>>>>> origin/cesar
                     var req = buffer_read(buff, buffer_u32);
                     var w = world_items[? req];
 
