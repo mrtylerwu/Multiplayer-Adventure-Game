@@ -58,3 +58,5 @@ draw_sprite_ext(spr_avatarHair, global.avatar_hair_id,
 
 draw_set_color(c_white);
 draw_text(750, 570, "F4: Change Face   |   F5: Change Hair");
+
+resources_init();

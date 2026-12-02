@@ -14,7 +14,7 @@ water_walk_speed = 1.5;   // walking in water
 water_run_speed  = 2.0;   // running in water
 
 // keeps the player inside the map
-edge_margin = CELL * 3;
+edge_margin = CELL * 1.5;
 
 // used to send your position only when it changes
 last_x = x;
@@ -45,3 +45,5 @@ stamina_regen_idle = 0.125;      // per frame while standing still: refills in a
 stamina_regen_moving = 0.05;    // per frame while walking: about 17 seconds
 stamina_recover = 20;          // after running out, this much must come back before you can sprint again
 exhausted = false;
+
+dbg_special_i = -1;

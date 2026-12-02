@@ -57,6 +57,8 @@ var top_off    = y - bbox_top;
 var bottom_off = bbox_bottom - y;
 x = clamp(x, edge_margin + left_off,  room_width  - edge_margin - right_off);
 y = clamp(y, edge_margin + top_off,   room_height - edge_margin - bottom_off);
+//x = clamp(x, 32, 12256);
+//y = clamp(y, 32, 12256);
 
 // send position to the server (once at the start, then only when it changes)
 if ((!sent_start || x != last_x || y != last_y) && instance_exists(obj_client)) {
@@ -91,5 +93,53 @@ if (hp != last_hp && instance_exists(obj_client)) {
 // TEMPORARY test keys, delete once real damage exists: K = take 10, L = heal 10
 //if (keyboard_check_pressed(ord("K"))) hp -= 10;
 //if (keyboard_check_pressed(ord("L"))) hp += 10;
+
+// TEMPORARY: F4 teleports you next to the extraction zone
+if (keyboard_check_pressed(vk_f4) && instance_exists(obj_extraction)) {
+    x = obj_extraction.x + 400;
+    y = obj_extraction.y;
+}
+
+// TEMPORARY: F5 makes the server drop the three totem pieces next to you
+if (keyboard_check_pressed(vk_f5) && instance_exists(obj_server)) {
+    for (var tp = 1; tp <= 3; tp++) {
+        server_spawn_item("totem" + string(tp), 1, x + 120 * tp, y + 120, true);
+    }
+}
+
+// TEMPORARY: F6 jumps to the next objective base
+if (keyboard_check_pressed(vk_f6)) {
+    var specials = [];
+    for (var bi = 0; bi < instance_number(obj_structure); bi++) {
+        var bb = instance_find(obj_structure, bi);
+        if (bb.is_special) array_push(specials, bb);
+    }
+    if (array_length(specials) > 0) {
+        dbg_special_i = (dbg_special_i + 1) mod array_length(specials);
+        x = specials[dbg_special_i].x + 500;
+        y = specials[dbg_special_i].y;
+    }
+}
+
+// TEMPORARY: F7 jumps to the next base of any kind
+if (keyboard_check_pressed(vk_f7)) {
+    if (!variable_instance_exists(id, "dbg_base_i")) dbg_base_i = -1;
+    var all_bases = [];
+    for (var ab = 0; ab < instance_number(obj_structure); ab++) {
+        var abi = instance_find(obj_structure, ab);
+        if (abi.has_task) array_push(all_bases, abi);
+    }
+    if (array_length(all_bases) > 0) {
+        dbg_base_i = (dbg_base_i + 1) mod array_length(all_bases);
+        x = all_bases[dbg_base_i].x + 500;
+        y = all_bases[dbg_base_i].y;
+    }
+}
+
+// TEMPORARY: F8 gives materials for testing bases
+if (keyboard_check_pressed(vk_f8)) {
+    var mats = ["wood", "stone", "vines", "ore"];
+    for (var mi = 0; mi < 4; mi++) inventory_add(mats[mi], 20);
+}
 
 depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand behind a tree

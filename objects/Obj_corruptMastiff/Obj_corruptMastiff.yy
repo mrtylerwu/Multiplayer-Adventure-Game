@@ -4,7 +4,11 @@
   "eventList":[],
   "managed":true,
   "name":"Obj_corruptMastiff",
-  "overriddenProperties":[],
+  "overriddenProperties":[
+    {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"base_speed","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"4",},
+    {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"dmg","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"8",},
+    {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"hp","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"35",},
+  ],
   "parent":{
     "name":"Enemies",
     "path":"folders/Objects/Enemies.yy",
@@ -30,7 +34,10 @@
   "resourceType":"GMObject",
   "resourceVersion":"2.0",
   "solid":false,
-  "spriteId":null,
+  "spriteId":{
+    "name":"Spr_corruptMastiff",
+    "path":"sprites/Spr_corruptMastiff/Spr_corruptMastiff.yy",
+  },
   "spriteMaskId":null,
   "visible":true,
 }

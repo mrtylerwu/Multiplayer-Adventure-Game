@@ -4,12 +4,19 @@
   "eventList":[],
   "managed":true,
   "name":"Obj_corruptGungler",
-  "overriddenProperties":[],
+  "overriddenProperties":[
+    {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"hp","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"100",},
+    {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"base_speed","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"4",},
+    {"$GMOverriddenProperty":"v1","%Name":"","name":"","objectId":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"propertyId":{"name":"dmg","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},"resourceType":"GMOverriddenProperty","resourceVersion":"2.0","value":"20",},
+  ],
   "parent":{
     "name":"Enemies",
     "path":"folders/Objects/Enemies.yy",
   },
-  "parentObjectId":null,
+  "parentObjectId":{
+    "name":"Obj_corruptAphids",
+    "path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",
+  },
   "persistent":false,
   "physicsAngularDamping":0.1,
   "physicsDensity":0.5,
@@ -27,7 +34,10 @@
   "resourceType":"GMObject",
   "resourceVersion":"2.0",
   "solid":false,
-  "spriteId":null,
+  "spriteId":{
+    "name":"Spr_gungler",
+    "path":"sprites/Spr_gungler/Spr_gungler.yy",
+  },
   "spriteMaskId":null,
   "visible":true,
 }

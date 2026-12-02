@@ -48,6 +48,7 @@ if (is_mine) {
         var hy = cy + lengthdir_y(d, dir);
         if (can_hurt_players) collision_circle_list(hx, hy, hit_radius, obj_remote_player, false, true, hits, false);
         collision_circle_list(hx, hy, hit_radius, obj_resource, false, true, hits, false);
+		collision_circle_list(hx, hy, hit_radius, Obj_corruptAphids, false, true, hits, false);
     }
 
     for (var i = 0; i < ds_list_size(hits); i++) {
@@ -65,7 +66,21 @@ if (is_mine) {
                 net_send_to_server(rb);
                 buffer_delete(rb);
             }
-        } else if (hit_inst.net_pid >= 0) {
+        } else if (variable_instance_exists(hit_inst, "net_id")) {
+            // Enemy: request damage from the server
+            var enemy_power = tool_power(tool, "enemy");
+
+            if (enemy_power > 0 && hit_inst.net_id >= 0) {
+                var eb = buffer_create(16, buffer_grow, 1);
+                buffer_write(eb, buffer_u8, 38);
+                buffer_write(eb, buffer_u32, hit_inst.net_id);
+                buffer_write(eb, buffer_u8, tool);
+                buffer_write(eb, buffer_f32, hit_inst.x);
+                buffer_write(eb, buffer_f32, hit_inst.y);
+                net_send_to_server(eb);
+                buffer_delete(eb);
+            } 
+		} else if (hit_inst.net_pid >= 0) {
             // another player
             hit_inst.hurt_timer = 10;   // red flash on your screen right away
             var hb = buffer_create(8, buffer_grow, 1);
