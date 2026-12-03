@@ -104,9 +104,8 @@ if (hp != last_hp && instance_exists(obj_client)) {
 }
 
 // TEMPORARY test keys, delete once real damage exists: K = take 10, L = heal 10
-//if (keyboard_check_pressed(ord("K"))) hp -= 10;
-//if (keyboard_check_pressed(ord("L"))) hp += 10;
 if (keyboard_check_pressed(ord("K")) && !global.locked_in) hp -= 10;
+if (keyboard_check_pressed(ord("L")) && !global.locked_in) hp += 10;
 
 // TEMPORARY: F4 teleports you next to the extraction zone
 if (keyboard_check_pressed(vk_f4) && instance_exists(obj_extraction)) {
