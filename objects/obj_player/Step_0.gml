@@ -143,3 +143,11 @@ if (keyboard_check_pressed(vk_f8)) {
 }
 
 depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand behind a tree
+
+// TEMPORARY: Press F6 to receive 5 Ore
+if (keyboard_check_pressed(vk_f6))
+{
+    inventory_add("ore", 5);
+
+    show_debug_message("CHEAT: Added 5 Ore!");
+}

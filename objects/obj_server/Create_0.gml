@@ -42,3 +42,5 @@ init_log = "server_init_world has NOT run";
 
 // Base objectives
 base_tasks = ds_map_create();
+//Socket ID -> array of tool upgrades
+player_upgrades = ds_map_create()

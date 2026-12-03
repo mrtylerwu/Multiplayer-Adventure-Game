@@ -46,7 +46,7 @@ if (keyboard_check_pressed(vk_enter) && instance_exists(obj_server)) {
         for (var i = 0; i < ds_list_size(clients); i++) network_send_packet(clients[| i], b, buffer_tell(b));
         buffer_delete(b);
     }
-}
+}*/
 //Temporary test key for color changing
 if (keyboard_check_pressed(vk_f3)) {
     var body_count = sprite_get_number(spr_avatarBody);
@@ -61,7 +61,7 @@ if (keyboard_check_pressed(vk_f4)) {
 if (keyboard_check_pressed(vk_f5)) {
     var hair_count = sprite_get_number(spr_avatarHair);
     global.avatar_hair_id = (global.avatar_hair_id + 1) mod hair_count;
-}*/
+}
 
 if (keyboard_check_pressed(vk_enter) && instance_exists(obj_server)) {
     global.world_seed = new_world_seed();

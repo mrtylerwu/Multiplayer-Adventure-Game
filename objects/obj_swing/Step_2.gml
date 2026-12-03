@@ -2,20 +2,64 @@
 if (!instance_exists(owner)) { instance_destroy(); exit; }
 
 // first frame: read the settings for the chosen tool
+
 if (!started) {
     started = true;
+
     var def = global.tool_list[tool];
+
     sprite_index = def.sprite;
-    duration = def.swing_time;
-    arc = def.swing_arc;
     reach = def.reach;
     tip = def.tip_angle;
-    is_mine = (owner.object_index == obj_player);   // only your own swings can hit things
-}
 
+    // Determine if this swing belongs to the local player
+    is_mine = (owner.object_index == obj_player);
+
+    // Default upgrade level
+    var upgrade_level = 0;
+
+    // Get local player's upgrades
+    if (is_mine &&
+        variable_global_exists("upgrade_levels")) {
+
+        if (tool >= 0 &&
+            tool < array_length(global.upgrade_levels)) {
+
+            upgrade_level = global.upgrade_levels[tool];
+        }
+    }
+
+    upgrade_level = clamp(upgrade_level, 0, 5);
+
+    // SWING SPEED
+    // Each upgrade makes the swing faster
+    duration = max(
+        10,
+        def.swing_time - upgrade_level * 3
+    );
+
+    // SWING ANGLE
+    // Gradually increase from the default angle to 360
+    arc = lerp(
+        def.swing_arc,
+        360,
+        upgrade_level / 5
+    );
+}
 timer++;
-var t = timer / duration;                 // 0 to 1 over the swing
-var eased = 1 - power(1 - t, 3);          // fast start, slow finish
+
+//More linear swing for higher degree rotations
+var t = clamp(timer / duration, 0, 1);
+
+// Smooth regular swings, constant speed for full rotation
+var eased;
+
+if (arc >= 360) {
+    eased = t;
+}
+else {
+    eased = 1 - power(1 - t, 3);
+}
 
 // the direction the tool points right now, sweeping through the arc
 var dir = aim - sweep * arc / 2 + sweep * arc * eased;
@@ -33,7 +77,12 @@ x = cx + lengthdir_x(reach, dir);
 y = cy + lengthdir_y(reach, dir);
 
 depth = owner.depth - 1;                  // in front of the player, even as their depth changes
-image_alpha = (t < 0.7) ? 1 : 1 - (t - 0.7) / 0.3;
+if (arc >= 360) {
+    image_alpha = 1;
+}
+else {
+    image_alpha = (t < 0.7) ? 1 : 1 - (t - 0.7) / 0.3;
+}
 
 // ---- hits: other players, and trees and rocks ----
 if (is_mine) {
