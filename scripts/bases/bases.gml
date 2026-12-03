@@ -544,6 +544,7 @@ function chest_request_put(_slot, _item, _count) {
 function chest_request_take(_slot, _one) {
     if (!global.task_loaded) return;
     if (!is_struct(global.task_chest[_slot])) return;
+    global.chest_take_slot = _slot;       // remembered, so the stack knows where it came from when it arrives
     var b = buffer_create(8, buffer_grow, 1);
     buffer_write(b, buffer_u8, 33);
     buffer_write(b, buffer_u8, global.task_bid);
@@ -633,6 +634,10 @@ function draw_item_icon_tint(_item, _cx, _cy, _size, _alpha, _col) {
 }
 
 function bases_init() {
+	global.chest_take_slot = -1;       // which chest slot you last asked for a stack from
+    global.boost_total = 0;            // how many bases are complete (for the secret boosts)
+    global.boost_standard = 0;         // how many of those are ordinary (non-objective) bases
+	
     global.base_gui_open = false;
     global.ui_mode = 0;                // 0 = no base screen, 1 = starter base, 2 = a task base
 
@@ -706,16 +711,17 @@ function task_out_at(_mx, _my) {
     return point_in_rectangle(_mx, _my, sx, sy, sx + TASK_SLOT, sy + TASK_SLOT);
 }
 
-// lifts what you staged in a deposit slot onto the cursor (all of it, or just one)
+// lifts what you staged in a deposit slot onto the cursor (one stack at most, or just one item)
 function task_pick_up(_row, _one) {
     if (!global.task_loaded) return;
     var have = global.task_stage[_row];
     if (have <= 0) return;
-    var n = _one ? 1 : have;
+    var item = global.task_rows[_row].item;
+    var n = _one ? 1 : min(have, global.item_db[$ item].max_stack);    // anything more stays staged
     global.task_stage[_row] -= n;
-    obj_inventory.drag_from = -10 - _row;                       // below -1 = it didn't come from an inventory slot. this one remembers its row
-    obj_inventory.drag_item = { item: global.task_rows[_row].item, count: n };
-    obj_inventory.held_by_button = !_one;                       // a left press can become a drag
+    obj_inventory.drag_from = -10 - _row;                              // remembers its row
+    obj_inventory.drag_item = { item: item, count: n };
+    obj_inventory.held_by_button = !_one;
 }
 
 // asks for the reward (a totem piece). it arrives on your cursor
@@ -723,6 +729,7 @@ function task_request_reward() {
     if (!global.task_loaded) return;
     if (!global.task_done) { base_say("Complete the objective to unlock this."); return; }
     if (global.task_reward_taken) { base_say("The reward has already been taken."); return; }
+    global.chest_take_slot = -1;          // the reward doesn't come from a chest slot
     var b = buffer_create(4, buffer_grow, 1);
     buffer_write(b, buffer_u8, 37);
     buffer_write(b, buffer_u8, global.task_bid);
@@ -782,4 +789,19 @@ function server_send_base_task(_bid, _socket = -1) {
     if (_socket == -1) server_broadcast(b);
     else network_send_packet(_socket, b, buffer_tell(b));
     buffer_delete(b);
+}
+
+// counts the completed bases (called whenever one is completed)
+function boosts_recount() {
+    var total = 0;
+    var standard = 0;
+    for (var i = 0; i < instance_number(obj_structure); i++) {
+        var b = instance_find(obj_structure, i);
+        if (b.has_task && b.completed) {
+            total++;
+            if (!b.is_special) standard++;
+        }
+    }
+    global.boost_total = total;
+    global.boost_standard = standard;
 }

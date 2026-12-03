@@ -11,7 +11,11 @@ if (len > 0) {
     v /= len;
 }
 
-// ---- speed and stamina ----
+// ---- speed and stamina (with the secret boosts from completed bases) ----
+var speed_mult = 1 + boost_speed_per_base * global.boost_total;
+var recover_mult = 1 + boost_regen_per_base * global.boost_total;
+var drain_mult = 1 - boost_drain_per_base * min(global.boost_standard, boost_drain_max_bases);
+
 var moving = can_move && (h != 0 || v != 0);
 
 if (staminaBar <= 0) exhausted = true;
@@ -24,9 +28,11 @@ var feet_x = (bbox_left + bbox_right) / 2;
 in_water = !world_land_at_px(feet_x, bbox_bottom);
 if (in_water) current_speed = sprinting ? water_run_speed : water_walk_speed;
 
-if (sprinting) staminaBar -= stamina_drain;
-else if (moving) staminaBar += stamina_regen_moving;
-else staminaBar += stamina_regen_idle;
+current_speed *= speed_mult;          // walking, sprinting and wading all get the speed boost
+
+if (sprinting) staminaBar -= stamina_drain * drain_mult;
+else if (moving) staminaBar += stamina_regen_moving * recover_mult;
+else staminaBar += stamina_regen_idle * recover_mult;
 staminaBar = clamp(staminaBar, 0, stamina_max);
 
 // ---- movement (trees and rocks block you) ----
@@ -71,6 +77,18 @@ if ((!sent_start || x != last_x || y != last_y) && instance_exists(obj_client)) 
     buffer_delete(b);
     last_x = x;
     last_y = y;
+}
+
+// ---- the secret health regeneration (4 or more ordinary bases complete) ----
+var regen_every = regen_table[clamp(global.boost_standard, 0, 6)];
+if (regen_every > 0 && hp > 0 && hp < hp_max) {
+    regen_clock += delta_time / 1000000;            // real seconds, whatever the frame rate
+    if (regen_clock >= regen_every) {
+        hp += 1;
+        regen_clock = 0;
+    }
+} else {
+    regen_clock = 0;
 }
 
 // keep health in range, and tell the server whenever it changes
@@ -135,6 +153,16 @@ if (keyboard_check_pressed(vk_f7)) {
 if (keyboard_check_pressed(vk_f8)) {
     var mats = ["wood", "stone", "vines", "ore"];
     for (var mi = 0; mi < 4; mi++) inventory_add(mats[mi], 20);
+}
+
+// TEMPORARY: F9 fakes one more completed base to test the boosts, F10 resets them
+if (keyboard_check_pressed(vk_f9)) {
+    global.boost_total = min(9, global.boost_total + 1);
+    global.boost_standard = min(6, global.boost_standard + 1);
+}
+if (keyboard_check_pressed(vk_f10)) {
+    global.boost_total = 0;
+    global.boost_standard = 0;
 }
 
 depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand behind a tree

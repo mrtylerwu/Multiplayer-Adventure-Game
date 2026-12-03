@@ -14,17 +14,21 @@ panel_h = 0;
 slot_x = function(i) { return panel_x + pad + (i mod global.inv_cols) * (slot_size + pad); };
 slot_y = function(i) { return panel_y + 30 + pad + (i div global.inv_cols) * (slot_size + pad); };
 
-// put the carried stack into an inventory slot (merge / swap / move)
 place_held = function(target) {
     var t = global.inv_slots[target];
     if (drag_from < 0) {
-        // the stack came from outside the inventory (a chest or the base)
+        // the stack came from outside the inventory (a chest, the base or a deposit slot)
+        var max_stack = global.item_db[$ drag_item.item].max_stack;
         if (!is_struct(t)) {
-            global.inv_slots[target] = drag_item;
-            drag_from = -1;
-            drag_item = -1;
+            var put_n = min(drag_item.count, max_stack);               // never more than one stack in a slot
+            global.inv_slots[target] = { item: drag_item.item, count: put_n };
+            drag_item.count -= put_n;
+            if (drag_item.count <= 0) {
+                drag_from = -1;
+                drag_item = -1;
+            }
         } else if (t.item == drag_item.item) {
-            var space_left = global.item_db[$ t.item].max_stack - t.count;
+            var space_left = max_stack - t.count;
             var moved_in = min(space_left, drag_item.count);
             t.count += moved_in;
             drag_item.count -= moved_in;

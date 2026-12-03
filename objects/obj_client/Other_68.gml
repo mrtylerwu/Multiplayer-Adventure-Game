@@ -222,12 +222,14 @@ switch (async_load[? "type"]) {
 				    var it_item = buffer_read(buff, buffer_string);
 				    var it_amt = buffer_read(buff, buffer_u16);
 				    var it_placed = false;
-				        if (it_kind == 1 && instance_exists(obj_inventory) && obj_inventory.drag_from == -1 && (ITEM_CLICK_CARRY || mouse_check_button(mb_left))) {
-				        obj_inventory.drag_from = -2;                       // -2 = it came from outside the inventory
+				    if (it_kind == 1 && instance_exists(obj_inventory) && obj_inventory.drag_from == -1 && (ITEM_CLICK_CARRY || mouse_check_button(mb_left))) {
+				        // below -1 means it didn't come from an inventory slot. -100 minus the slot number remembers which chest slot
+				        obj_inventory.drag_from = (global.chest_take_slot >= 0) ? -100 - global.chest_take_slot : -2;
 				        obj_inventory.drag_item = { item: it_item, count: it_amt };
 				        obj_inventory.held_by_button = mouse_check_button(mb_left);   // still holding the button = a drag, otherwise it sticks to the cursor
 				        it_placed = true;
 				    }
+				    global.chest_take_slot = -1;
 				    if (!it_placed) {
 				        var it_left = inventory_add(it_item, it_amt);
 				        if (it_left > 0) drop_item(it_item, it_left);
@@ -244,6 +246,7 @@ switch (async_load[? "type"]) {
 				            cm_b.special_found = true;
 				        }
 				    }
+				    boosts_recount();
 				    break;
             }
         }

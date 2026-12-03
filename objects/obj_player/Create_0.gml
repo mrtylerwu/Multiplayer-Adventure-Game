@@ -37,3 +37,14 @@ stamina_recover = 20;          // after running out, this much must come back be
 exhausted = false;
 
 dbg_special_i = -1;
+
+// the secret boosts from completed bases
+boost_speed_per_base = 0.02;      // +2% speed for every completed base (all 9 count)
+boost_regen_per_base = 0.02;      // +2% faster stamina recovery for every completed base
+boost_drain_per_base = 0.05;      // 5% slower stamina drain for every completed ordinary base...
+boost_drain_max_bases = 3;        // ...for up to 3 of them (so 15% at most)
+regen_table = [0, 0, 0, 0, 30, 20, 10];   // seconds per point of health, by how many ordinary bases are done (0 = no regeneration)
+regen_clock = 0;
+
+// extraction
+is_down = false;                  // at 0 health you are a ghost
