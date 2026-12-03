@@ -112,11 +112,11 @@ if (instance_exists(obj_server)) {
         if (string_copy(wi.item, 1, 5) == "totem") ts++;
         tk = ds_map_find_next(obj_server.world_items, tk);
     }
-    draw_text(td_x, td_y, "server has " + string(ts) + " totem pieces (" + string(ds_map_size(obj_server.world_items)) + " items total)");
+    //draw_text(td_x, td_y, "server has " + string(ts) + " totem pieces (" + string(ds_map_size(obj_server.world_items)) + " items total)");
     td_y += 20;
 }
 
-draw_text(td_x, td_y, "this game: totem1 x" + string(instance_number(obj_totem1)) + "  totem2 x" + string(instance_number(obj_totem2)) + "  totem3 x" + string(instance_number(obj_totem3)));
+//draw_text(td_x, td_y, "this game: totem1 x" + string(instance_number(obj_totem1)) + "  totem2 x" + string(instance_number(obj_totem2)) + "  totem3 x" + string(instance_number(obj_totem3)));
 td_y += 20;
 
 for (var tn = 0; tn < instance_number(obj_pickup); tn++) {
@@ -126,7 +126,7 @@ for (var tn = 0; tn < instance_number(obj_pickup); tn++) {
         td_y += 20;
     }
 }
-if (instance_exists(obj_player)) draw_text(td_x, td_y, "you at " + string(round(obj_player.x)) + ", " + string(round(obj_player.y)));
+//if (instance_exists(obj_player)) draw_text(td_x, td_y, "you at " + string(round(obj_player.x)) + ", " + string(round(obj_player.y)));
 
 draw_set_halign(fa_left);
 draw_set_color(c_white);

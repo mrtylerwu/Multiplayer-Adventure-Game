@@ -20,8 +20,8 @@ if (view_current == 0) {
     // minimap marker: yellow = teammates
     var mm_s = view_wport[1] / camera_get_view_width(view_camera[1]);
     draw_set_color(c_black);
-    draw_circle(x, y, 11 / mm_s, false);
+    draw_circle(x, y, 5 / mm_s, false);
     draw_set_color(c_yellow);
-    draw_circle(x, y, 9 / mm_s, false);
+    draw_circle(x, y, 3 / mm_s, false);
     draw_set_color(c_white);
 }
