@@ -1,3 +1,4 @@
+
 // Gungler enters Enrage Mode at 50% health
 if (object_index == Obj_corruptGungler && !is_enraged && total_health <= 50) {
     is_enraged = true;
@@ -5,8 +6,15 @@ if (object_index == Obj_corruptGungler && !is_enraged && total_health <= 50) {
 }
 
 if (instance_exists(obj_player)) {
+	    // the player's center, same as obj_swing uses
+	var px = (obj_player.bbox_left + obj_player.bbox_right) / 2;
+	var py = (obj_player.bbox_top + obj_player.bbox_bottom) / 2;
+	var player_distance = point_distance(x, y, px, py);
 
-    var player_distance = point_distance(x, y, obj_player.x, obj_player.y);
+	// stop distance: stay on the edge of the player, not in the middle (computed once)
+	if (keep_out < 0) {
+	    keep_out = (abs(sprite_width) + (obj_player.bbox_right - obj_player.bbox_left)) / 2 * 0.7;
+	}
 
     // Mastiff dash behavior
     if (object_index == Obj_corruptMastiff) {
@@ -18,16 +26,21 @@ if (instance_exists(obj_player)) {
 
         // Continue dashing
         if (is_dashing) {
+			
+			if (player_distance <= keep_out){
+				is_dashing = false;
+				dash_cooldown = dash_cooldown_duration;
+			}else{
+	            x += lengthdir_x(dash_speed, dash_direction);
+	            y += lengthdir_y(dash_speed, dash_direction);
 
-            x += lengthdir_x(dash_speed, dash_direction);
-            y += lengthdir_y(dash_speed, dash_direction);
+	            dash_timer--;
 
-            dash_timer--;
-
-            if (dash_timer <= 0) {
-                is_dashing = false;
-                dash_cooldown = dash_cooldown_duration;
-            }
+	            if (dash_timer <= 0) {
+	                is_dashing = false;
+	                dash_cooldown = dash_cooldown_duration;
+	            }
+			}
         }
 
         // Start a dash when detecting the player
@@ -36,7 +49,7 @@ if (instance_exists(obj_player)) {
             is_chasing = true;
             is_dashing = true;
 
-            dash_direction = point_direction(x, y, obj_player.x, obj_player.y);
+            dash_direction = point_direction(x, y, px, py);
             dash_timer = dash_duration;
         }
     }
@@ -50,7 +63,7 @@ if (instance_exists(obj_player)) {
 	if (object_index == Obj_corruptAphids || object_index == Obj_corruptMastiff) {
 
 	    if (is_chasing || is_dashing) {
-	        image_angle = point_direction(x, y, obj_player.x, obj_player.y) - 90;
+	        image_angle = point_direction(x, y, px, py) - 90;
 	    }
 	    else {
 	        image_angle = roam_direction - 90;
@@ -70,20 +83,26 @@ if (instance_exists(obj_player)) {
     }
     else if (is_chasing) {
 
-        // Chase player
-        direction = point_direction(x, y, obj_player.x, obj_player.y);
+	         // Chase player
+	    direction = point_direction(x, y, px, py);
 
-        var current_speed = base_speed;
+	    var current_speed = base_speed;
 
-		if (object_index == Obj_corruptGungler && is_enraged) {
-		    current_speed = base_speed * 1.5;
-		}
+	    if (object_index == Obj_corruptGungler && is_enraged) {
+	        current_speed = base_speed * 1.5;
+	    }
 
-		x += lengthdir_x(current_speed, direction);
-		y += lengthdir_y(current_speed, direction);
-
-    }
-    else {
+	    if (player_distance > keep_out) {
+	        var chase_step = min(current_speed, player_distance - keep_out);   // never step inside the circle
+	        x += lengthdir_x(chase_step, direction);
+	        y += lengthdir_y(chase_step, direction);
+	    }
+	    else if (player_distance < keep_out) {
+	        var push = min(2, keep_out - player_distance);                     // ease back out if the player walks into it
+	        x -= lengthdir_x(push, direction);
+	        y -= lengthdir_y(push, direction);
+	    }
+    }else {
 
         // Random roaming
         roam_timer++;

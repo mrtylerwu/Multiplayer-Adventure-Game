@@ -25,3 +25,5 @@ is_dashing = false;
 
 // Gungler enrage behavior
 is_enraged = false;
+
+keep_out = -1;

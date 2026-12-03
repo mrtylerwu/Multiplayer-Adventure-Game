@@ -1,3 +1,6 @@
+show_debug_message("touch: dmg=" + string(dmg) + " timer=" + string(other.damage_timer)
+    + " cd=" + string(other.damage_cooldown) + " hp=" + string(other.hp));
+	
 var contact_damage = dmg;
 
 if (object_index == Obj_corruptGungler && is_enraged) {
@@ -13,3 +16,5 @@ if (other.damage_timer <= 0)
     other.hp -= contact_damage;
     other.damage_timer = other.damage_cooldown;
 }
+
+if (place_meeting(x, y, obj_player)) show_debug_message("overlapping player");

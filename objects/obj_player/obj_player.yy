@@ -32,6 +32,9 @@
   "resourceVersion":"2.0",
   "solid":false,
   "spriteId":null,
-  "spriteMaskId":null,
+  "spriteMaskId":{
+    "name":"spr_avatarBody",
+    "path":"sprites/spr_avatarBody/spr_avatarBody.yy",
+  },
   "visible":true,
 }

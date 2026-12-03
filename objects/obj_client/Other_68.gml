@@ -14,6 +14,7 @@ switch (async_load[? "type"]) {
         break;
 
     case network_type_data:
+        if (async_load[? "id"] != socket) break;   // ignore data that isn't from my server connection
         var buff = async_load[? "buffer"];
         var size = async_load[? "size"];
         buffer_seek(buff, buffer_seek_start, 0);
