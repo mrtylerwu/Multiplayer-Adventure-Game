@@ -16,7 +16,7 @@ var speed_mult = 1 + boost_speed_per_base * global.boost_total;
 var recover_mult = 1 + boost_regen_per_base * global.boost_total;
 var drain_mult = 1 - boost_drain_per_base * min(global.boost_standard, boost_drain_max_bases);
 
-var moving = can_move && (h != 0 || v != 0);
+var moving = can_move && !global.locked_in && (h != 0 || v != 0);
 
 if (staminaBar <= 0) exhausted = true;
 if (staminaBar >= stamina_recover) exhausted = false;
@@ -36,7 +36,7 @@ else staminaBar += stamina_regen_idle * recover_mult;
 staminaBar = clamp(staminaBar, 0, stamina_max);
 
 // ---- movement (trees and rocks block you) ----
-if (can_move == true) {
+if (can_move == true && !global.locked_in) {
     // Horizontal movement
     if (h != 0) {
         var dx = h * current_speed;
@@ -106,6 +106,7 @@ if (hp != last_hp && instance_exists(obj_client)) {
 // TEMPORARY test keys, delete once real damage exists: K = take 10, L = heal 10
 //if (keyboard_check_pressed(ord("K"))) hp -= 10;
 //if (keyboard_check_pressed(ord("L"))) hp += 10;
+if (keyboard_check_pressed(ord("K")) && !global.locked_in) hp -= 10;
 
 // TEMPORARY: F4 teleports you next to the extraction zone
 if (keyboard_check_pressed(vk_f4) && instance_exists(obj_extraction)) {
@@ -166,3 +167,14 @@ if (keyboard_check_pressed(vk_f10)) {
 }
 
 depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand behind a tree
+
+// ---- down state: tell the server when you go down, or come back ----
+var now_down = (hp <= 0);
+if (now_down != is_down) {
+    is_down = now_down;
+    var dnb = buffer_create(4, buffer_grow, 1);
+    buffer_write(dnb, buffer_u8, 41);
+    buffer_write(dnb, buffer_u8, is_down ? 1 : 0);
+    net_send_to_server(dnb);
+    buffer_delete(dnb);
+}

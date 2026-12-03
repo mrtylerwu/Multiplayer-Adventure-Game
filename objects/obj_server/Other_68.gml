@@ -13,6 +13,8 @@ switch (async_load[? "type"]) {
         ds_map_delete(positions, async_load[? "socket"]);
         ds_map_delete(healths, async_load[? "socket"]);
         server_broadcast_lobby();
+		ds_map_delete(pstats, async_load[? "socket"]);
+        server_send_lock_state();
         break;
 
     case network_type_data:
@@ -361,6 +363,11 @@ switch (async_load[? "type"]) {
 				            var lk_need = lk_t.needs[lk_i];
 				            var lk_take = min(lk_amt, max(0, lk_need.need - lk_need.have));
 				            lk_need.have += lk_take;
+				            if (lk_take > 0) {
+				                // remember who put materials into this base (the Contribution stat)
+				                if (!variable_struct_exists(lk_t, "contributors")) lk_t.contributors = [];
+				                if (!server_array_has(lk_t.contributors, sender)) array_push(lk_t.contributors, sender);
+				            }
 				            if (lk_amt > lk_take) server_send_items(sender, lk_need.item, lk_amt - lk_take, 0);   // the extra goes back
 				        } else if (!is_undefined(lk_t) && lk_i < array_length(lk_t.needs)) {
 				            server_send_items(sender, lk_t.needs[lk_i].item, lk_amt, 0);                          // base complete or too far: all of it goes back
@@ -387,9 +394,62 @@ switch (async_load[? "type"]) {
 				    if (!is_undefined(rw_t) && !is_undefined(rw_pos) && rw_t.special && rw_t.done && !rw_t.reward_taken
 				        && point_distance(rw_pos[0], rw_pos[1], rw_t.x, rw_t.y) <= 600) {
 				        rw_t.reward_taken = true;                                              // the first one to ask gets it
+				        server_stats(sender).pieces++;                                         // the Totem Pieces stat
 				        server_send_items(sender, base_reward_item(rw_t.kind), 1, 1);          // onto their cursor
 				        server_send_base_task(rw_id);                                          // the slot empties for everyone
 				    }
+				    break;
+					
+				case 38: // EXTRACTION: a player locks in or out
+				    var lg_want = buffer_read(buff, buffer_u8);
+				    var lg_totem = buffer_read(buff, buffer_u8);
+				    var lg_pos = positions[? sender];
+				    var lg_st = server_stats(sender);
+				    var lg_far = false;
+				    // a living player has to be inside the zone to lock in. a downed player (a ghost) can do it from anywhere
+				    if (lg_want == 1 && !lg_st.down) {
+				        lg_far = (is_undefined(lg_pos) || point_distance(lg_pos[0], lg_pos[1], extract_x, extract_y) > EXTRACT_RADIUS + 40);
+				    }
+				    if (!lg_far) {
+				        lg_st.locked = (lg_want == 1);
+				        lg_st.has_totem = lg_st.locked && (lg_totem == 1);
+				    }
+				    var lg_b = buffer_create(4, buffer_grow, 1);          // tell the player how it went
+				    buffer_write(lg_b, buffer_u8, 39);
+				    buffer_write(lg_b, buffer_u8, lg_st.locked ? 1 : 0);
+				    buffer_write(lg_b, buffer_u8, lg_far ? 1 : 0);
+				    network_send_packet(sender, lg_b, buffer_tell(lg_b));
+				    buffer_delete(lg_b);
+				    server_send_lock_state();                              // and everyone who is locked in
+				    break;
+
+				case 41: // STATS: a player went down (0 health) or came back
+				    var dn_state = buffer_read(buff, buffer_u8);
+				    var dn_st = server_stats(sender);
+				    if (dn_state == 1 && !dn_st.down) {
+				        dn_st.down = true;
+				        dn_st.deaths++;
+				    } else if (dn_state == 0 && dn_st.down) {
+				        dn_st.down = false;
+				        dn_st.revived++;
+				        // a ghost that locked in from far away and then came back is no longer in the zone
+				        var dn_pos = positions[? sender];
+				        if (dn_st.locked && (is_undefined(dn_pos) || point_distance(dn_pos[0], dn_pos[1], extract_x, extract_y) > EXTRACT_RADIUS + 40)) {
+				            dn_st.locked = false;
+				            dn_st.has_totem = false;
+				            var dn_b = buffer_create(4, buffer_grow, 1);
+				            buffer_write(dn_b, buffer_u8, 39);
+				            buffer_write(dn_b, buffer_u8, 0);
+				            buffer_write(dn_b, buffer_u8, 0);
+				            network_send_packet(sender, dn_b, buffer_tell(dn_b));
+				            buffer_delete(dn_b);
+				            server_send_lock_state();
+				        }
+				    }
+				    break;
+
+				case 42: // STATS: a player helped revive someone
+				    server_stats(sender).revives++;
 				    break;
             }
         }

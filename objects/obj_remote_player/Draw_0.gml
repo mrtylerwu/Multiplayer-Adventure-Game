@@ -10,13 +10,18 @@ if (view_current == 0) {
     draw_text(tx + 1, bbox_top - 19, nm);
     draw_set_color(c_white);
     draw_text(tx, bbox_top - 20, nm);
+    if (lock_has(net_pid)) {
+        draw_set_color(c_yellow);
+        draw_text(tx, bbox_top - 38, "LOCKED IN");
+    }
     draw_set_halign(fa_left);
+    draw_set_color(c_white);
 } else if (view_current == 1) {
     // minimap marker: yellow = teammates
     var mm_s = view_wport[1] / camera_get_view_width(view_camera[1]);
     draw_set_color(c_black);
-    draw_circle(x, y, 5 / mm_s, false);
+    draw_circle(x, y, 11 / mm_s, false);
     draw_set_color(c_yellow);
-    draw_circle(x, y, 3 / mm_s, false);
+    draw_circle(x, y, 9 / mm_s, false);
     draw_set_color(c_white);
 }

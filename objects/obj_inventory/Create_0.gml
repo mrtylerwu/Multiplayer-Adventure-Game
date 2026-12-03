@@ -65,3 +65,6 @@ return_held = function() {
     drag_item = -1;
     held_by_button = false;
 };
+
+use_msg = "";
+use_msg_timer = 0;

@@ -121,12 +121,14 @@ switch (async_load[? "type"]) {
                     break;
 
                 case 17: // you got hit by another player
-                    var got_dmg = buffer_read(buff, buffer_u16);
-                    if (instance_exists(obj_player)) {
-                        obj_player.hp -= got_dmg;
-                        obj_player.hurt_timer = 10;
-                    }
-                    break;
+				    var got_dmg = buffer_read(buff, buffer_u16);
+				    with (obj_player) {
+				        if (object_index == obj_player && !global.locked_in) {
+				            hp -= got_dmg;
+				            hurt_timer = 10;
+				        }
+				    }
+				    break;
 
                 case 20: // a tree or rock's health changed
                     var hp_id = buffer_read(buff, buffer_u32);
@@ -247,6 +249,37 @@ switch (async_load[? "type"]) {
 				        }
 				    }
 				    boosts_recount();
+				    break;
+					
+				case 39: // EXTRACTION: the server's answer to your lock-in request
+				    global.locked_in = (buffer_read(buff, buffer_u8) == 1);
+				    if (buffer_read(buff, buffer_u8) == 1) extract_say("Get inside the zone first.");
+				    break;
+
+				case 40: // EXTRACTION: who is locked in
+				    global.lock_total = buffer_read(buff, buffer_u8);
+				    var lc_n = buffer_read(buff, buffer_u8);
+				    global.lock_ids = [];
+				    for (var lc_k = 0; lc_k < lc_n; lc_k++) array_push(global.lock_ids, buffer_read(buff, buffer_u16));
+				    break;
+
+				case 43: // THE END: everyone locked in. the stats arrive, then everyone goes to the end screen
+				    var rs_n = buffer_read(buff, buffer_u8);
+				    var rs_players = [];
+				    for (var rs_i = 0; rs_i < rs_n; rs_i++) {
+				        var rs_name = buffer_read(buff, buffer_string);
+				        var rs_contrib = buffer_read(buff, buffer_u8);
+				        var rs_pieces = buffer_read(buff, buffer_u8);
+				        var rs_deaths = buffer_read(buff, buffer_u8);
+				        var rs_revives = buffer_read(buff, buffer_u8);
+				        var rs_score = buffer_read(buff, buffer_u8);
+				        array_push(rs_players, { name: rs_name, contrib: rs_contrib, pieces: rs_pieces, deaths: rs_deaths, revives: rs_revives, score: rs_score });
+				    }
+				    var rs_got = buffer_read(buff, buffer_u8);
+				    var rs_assembled = (buffer_read(buff, buffer_u8) == 1);
+				    var rs_retrieved = (buffer_read(buff, buffer_u8) == 1);
+				    global.results = { players: rs_players, pieces_got: rs_got, assembled: rs_assembled, retrieved: rs_retrieved };
+				    room_goto(rm_win);
 				    break;
             }
         }

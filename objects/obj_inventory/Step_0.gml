@@ -1,5 +1,5 @@
 // obj_inventory, Step
-
+if (use_msg_timer > 0) use_msg_timer--;
 // closed while carrying a stack (E, Esc or the X on a base screen): put it away
 if (!global.inv_open && drag_from != -1) return_held();
 
@@ -198,5 +198,7 @@ if (mouse_check_button_pressed(mb_right)) {
         task_pick_up(task_hover, true);                                       // lift one staged item
     } else if (!holding && chest_hover != -1) {
         chest_request_take(chest_hover, true);                                // lift one out of the chest
+    } else if (!holding && hover_slot != -1 && is_struct(global.inv_slots[hover_slot]) && item_is_usable(global.inv_slots[hover_slot].item)) {
+        item_use(hover_slot);                                                 // right click an item to use it
     }
 }

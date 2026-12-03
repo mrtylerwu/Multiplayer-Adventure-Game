@@ -24,3 +24,4 @@ game_won = false;
 init_log = "server_init_world has NOT run";
 base_output = false;        // true while the finished totem sits in the fourth slot
 base_tasks = ds_map_create();   // base id -> { kind, special, x, y, needs, done, chest }
+pstats = ds_map_create();    // per-player stats and lock-in state, by socket

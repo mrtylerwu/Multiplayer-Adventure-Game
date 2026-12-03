@@ -8,3 +8,17 @@ if (!map_visible) {
     }
     if (found) map_visible = true;
 }
+
+if (global.extract_msg_timer > 0) global.extract_msg_timer--;
+
+if (instance_exists(obj_player)) {
+    // click the zone to lock in (or to cancel)
+    if (!global.inv_open && !global.base_gui_open && !global.click_used && mouse_check_button_pressed(mb_left)) {
+        if (point_distance(mouse_x, mouse_y, x, y) <= EXTRACT_RADIUS) {
+            global.click_used = true;
+            extract_toggle(point_distance(obj_player.x, obj_player.y, x, y) <= EXTRACT_RADIUS);
+        }
+    }
+    // a ghost can lock in from anywhere
+    if (obj_player.is_down && keyboard_check_pressed(vk_space)) extract_toggle(true);
+}

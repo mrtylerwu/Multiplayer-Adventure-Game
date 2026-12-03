@@ -668,6 +668,12 @@ function bases_init() {
     global.task_rows = [];             // [{ item, need, have }] from the server
     global.task_stage = [];            // how much of each row you have placed but not locked in
     global.task_chest = array_create(CHEST_SLOTS, -1);
+	
+	global.locked_in = false;          // you are locked in at the extraction zone
+    global.lock_ids = [];              // who is locked in (everyone's socket numbers)
+    global.lock_total = 0;
+    global.extract_msg = "";
+    global.extract_msg_timer = 0;
 }
 
 function task_panel_h(_rows, _special = false) {
@@ -804,4 +810,165 @@ function boosts_recount() {
     }
     global.boost_total = total;
     global.boost_standard = standard;
+}
+
+// ================= extraction lock-in, stats and the end screen =================
+#macro DOWNED_MUST_LOCK_IN true    // true: ghosts (downed players) have to lock in too before the game can end. false: only living players matter
+
+function extract_say(_text) {
+    global.extract_msg = _text;
+    global.extract_msg_timer = 120;
+}
+
+// lock in (or out) at the extraction zone. _inside = is your player inside the zone
+function extract_toggle(_inside) {
+    if (!instance_exists(obj_player)) return;
+    var want = !global.locked_in;
+    if (want && !obj_player.is_down && !_inside) {
+        extract_say("Get inside the zone first.");
+        return;
+    }
+    var b = buffer_create(4, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 38);
+    buffer_write(b, buffer_u8, want ? 1 : 0);
+    buffer_write(b, buffer_u8, (inv_count("totem") >= 1) ? 1 : 0);    // are you carrying the totem?
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// is that player (a socket number) locked in?
+function lock_has(_pid) {
+    for (var i = 0; i < array_length(global.lock_ids); i++) {
+        if (global.lock_ids[i] == _pid) return true;
+    }
+    return false;
+}
+
+// call this from the revive code when you help bring someone back (it counts toward the Revives stat)
+function stats_report_revive() {
+    var b = buffer_create(4, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 42);
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// ---- server side ----
+// one player's stats (made the first time it's needed)
+function server_stats(_socket) {
+    var s = obj_server.pstats[? _socket];
+    if (is_undefined(s)) {
+        s = { pieces: 0, deaths: 0, revived: 0, revives: 0, locked: false, has_totem: false, down: false };
+        obj_server.pstats[? _socket] = s;
+    }
+    return s;
+}
+
+function server_array_has(_arr, _value) {
+    for (var i = 0; i < array_length(_arr); i++) {
+        if (_arr[i] == _value) return true;
+    }
+    return false;
+}
+
+// tells everyone who is locked in
+function server_send_lock_state() {
+    var ids = [];
+    for (var i = 0; i < ds_list_size(obj_server.clients); i++) {
+        var c = obj_server.clients[| i];
+        if (server_stats(c).locked) array_push(ids, c);
+    }
+    var b = buffer_create(64, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 40);
+    buffer_write(b, buffer_u8, ds_list_size(obj_server.clients));
+    buffer_write(b, buffer_u8, array_length(ids));
+    for (var k = 0; k < array_length(ids); k++) buffer_write(b, buffer_u16, ids[k]);
+    server_broadcast(b);
+    buffer_delete(b);
+}
+
+// everyone has locked in: work out the stats and send everyone to the end screen
+function server_end_game() {
+    obj_server.game_won = true;
+
+    // the team's facts
+    var pieces_got = 0;
+    var k = ds_map_find_first(obj_server.base_tasks);
+    while (!is_undefined(k)) {
+        var t = obj_server.base_tasks[? k];
+        if (t.special && t.reward_taken) pieces_got++;
+        k = ds_map_find_next(obj_server.base_tasks, k);
+    }
+    pieces_got = min(pieces_got, 3);
+    var assembled = obj_server.base_restored;
+    var retrieved = false;
+    for (var i = 0; i < ds_list_size(obj_server.clients); i++) {
+        var st = server_stats(obj_server.clients[| i]);
+        if (st.locked && st.has_totem) retrieved = true;
+    }
+    var tier = pieces_got * 20;
+    if (assembled) tier = retrieved ? 100 : 80;
+
+    var b = buffer_create(256, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 43);
+    buffer_write(b, buffer_u8, ds_list_size(obj_server.clients));
+    for (var p = 0; p < ds_list_size(obj_server.clients); p++) {
+        var c = obj_server.clients[| p];
+        var s = server_stats(c);
+
+        // contribution: completed bases this player put materials into
+        var contrib = 0;
+        var bk = ds_map_find_first(obj_server.base_tasks);
+        while (!is_undefined(bk)) {
+            var bt = obj_server.base_tasks[? bk];
+            if (bt.done && variable_struct_exists(bt, "contributors") && server_array_has(bt.contributors, c)) contrib++;
+            bk = ds_map_find_next(obj_server.base_tasks, bk);
+        }
+
+        var net_deaths = max(0, s.deaths - s.revived);          // a death that was revived doesn't cost points
+        var final_score = clamp(tier - 5 * net_deaths, 0, 100);
+        var pname = obj_server.names[? c];
+        if (is_undefined(pname)) pname = "Player";
+
+        buffer_write(b, buffer_string, pname);
+        buffer_write(b, buffer_u8, contrib);
+        buffer_write(b, buffer_u8, s.pieces);
+        buffer_write(b, buffer_u8, s.deaths);
+        buffer_write(b, buffer_u8, s.revives);
+        buffer_write(b, buffer_u8, final_score);
+    }
+    buffer_write(b, buffer_u8, pieces_got);
+    buffer_write(b, buffer_u8, assembled ? 1 : 0);
+    buffer_write(b, buffer_u8, retrieved ? 1 : 0);
+    server_broadcast(b);
+    buffer_delete(b);
+}
+
+// can this item be used from the inventory (right click)?
+function item_is_usable(_item) {
+    return (_item == "medkit");
+}
+
+// a short message under the inventory (health already full, and so on)
+function inv_say(_text) {
+    obj_inventory.use_msg = _text;
+    obj_inventory.use_msg_timer = 90;
+}
+
+// uses one item from an inventory slot. returns true if it was used
+function item_use(_slot) {
+    var s = global.inv_slots[_slot];
+    if (!is_struct(s)) return false;
+
+    if (s.item == "medkit") {
+        if (!instance_exists(obj_player)) return false;
+        if (obj_player.hp <= 0) { inv_say("You can't use that while down."); return false; }
+        if (obj_player.hp >= obj_player.hp_max) { inv_say("Your health is already full."); return false; }
+
+        obj_player.hp = obj_player.hp_max;       // full health. the player's Step event tells the server
+        s.count -= 1;
+        if (s.count <= 0) global.inv_slots[_slot] = -1;
+        inv_say("Health restored!");
+        return true;
+    }
+    return false;
 }
