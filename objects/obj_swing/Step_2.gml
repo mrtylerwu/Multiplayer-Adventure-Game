@@ -1,6 +1,12 @@
 // obj_swing, End Step
 if (!instance_exists(owner)) { instance_destroy(); exit; }
 
+// Ghosts cannot use tools
+if (owner.object_index == obj_player && owner.is_down) {
+    instance_destroy();
+    exit;
+}
+
 // first frame: read the settings for the chosen tool
 if (!started) {
     started = true;
