@@ -21,12 +21,16 @@ switch (async_load[? "type"]) {
         ds_map_delete(healths, async_load[? "socket"]);
         ds_map_delete(avatars, async_load[? "socket"]);
         server_broadcast_lobby();
-		var upgrade_socket = async_load[? "socket"];
-
-		if (ds_map_exists(player_upgrades, upgrade_socket))
-		{
-		    ds_map_delete(player_upgrades, upgrade_socket);
-		}
+        var dc_socket = async_load[? "socket"];
+        if (ds_map_exists(player_upgrades, dc_socket)) {
+            ds_map_delete(player_upgrades, dc_socket);
+        }
+        var dc_s = pstats[? dc_socket];
+        if (!is_undefined(dc_s)) {
+            if (dc_s.down) server_send_marker(dc_socket, false, 0, 0);
+            ds_map_delete(pstats, dc_socket);
+        }
+        server_send_lock_state();
         break;
 
     case network_type_data:
@@ -35,7 +39,6 @@ switch (async_load[? "type"]) {
         packets_received++;
         var buff = async_load[? "buffer"];
         var size = async_load[? "size"];
-        var sender = async_load[? "id"];
         buffer_seek(buff, buffer_seek_start, 0);
 
         // one packet can hold several messages, so read until it's empty
@@ -223,6 +226,7 @@ switch (async_load[? "type"]) {
                     // Send current tree and rock state
                     server_send_resource_state(sender);
 				    server_send_base_state(sender);   // BASE: what's already placed
+					server_send_markers(sender);          // imprints that already exist
                     break;
 
                 case 13: // pickup request
@@ -518,6 +522,11 @@ switch (async_load[? "type"]) {
 				            var lk_need = lk_t.needs[lk_i];
 				            var lk_take = min(lk_amt, max(0, lk_need.need - lk_need.have));
 				            lk_need.have += lk_take;
+				            if (lk_take > 0) {
+				                // remember who put materials into this base (the Contribution stat)
+				                if (!variable_struct_exists(lk_t, "contributors")) lk_t.contributors = [];
+				                if (!server_array_has(lk_t.contributors, sender)) array_push(lk_t.contributors, sender);
+				            }
 				            if (lk_amt > lk_take) server_send_items(sender, lk_need.item, lk_amt - lk_take, 0);   // the extra goes back
 				        } else if (!is_undefined(lk_t) && lk_i < array_length(lk_t.needs)) {
 				            server_send_items(sender, lk_t.needs[lk_i].item, lk_amt, 0);                          // base complete or too far: all of it goes back
@@ -544,6 +553,7 @@ switch (async_load[? "type"]) {
 				    if (!is_undefined(rw_t) && !is_undefined(rw_pos) && rw_t.special && rw_t.done && !rw_t.reward_taken
 				        && point_distance(rw_pos[0], rw_pos[1], rw_t.x, rw_t.y) <= 600) {
 				        rw_t.reward_taken = true;                                              // the first one to ask gets it
+				        server_stats(sender).pieces++;                                         // the Totem Pieces stat
 				        server_send_items(sender, base_reward_item(rw_t.kind), 1, 1);          // onto their cursor
 				        server_send_base_task(rw_id);                                          // the slot empties for everyone
 				    }
@@ -580,10 +590,58 @@ switch (async_load[? "type"]) {
 				}
 				break;
 
+					
+				case 74: // EXTRACTION: a player locks in or out
+				    var lg_want = buffer_read(buff, buffer_u8);
+				    var lg_totem = buffer_read(buff, buffer_u8);
+				    var lg_pos = positions[? sender];
+				    var lg_st = server_stats(sender);
+				    var lg_far = false;
+				    // a living player has to be inside the zone to lock in. a downed player (a ghost) can do it from anywhere
+				    if (lg_want == 1 && !lg_st.down) {
+				        lg_far = (is_undefined(lg_pos) || point_distance(lg_pos[0], lg_pos[1], extract_x, extract_y) > EXTRACT_RADIUS + 40);
+				    }
+				    if (!lg_far) {
+				        lg_st.locked = (lg_want == 1);
+				        lg_st.has_totem = lg_st.locked && (lg_totem == 1);
+				    }
+				    var lg_b = buffer_create(4, buffer_grow, 1);          // tell the player how it went
+				    buffer_write(lg_b, buffer_u8, 39);
+				    buffer_write(lg_b, buffer_u8, lg_st.locked ? 1 : 0);
+				    buffer_write(lg_b, buffer_u8, lg_far ? 1 : 0);
+				    network_send_packet(sender, lg_b, buffer_tell(lg_b));
+				    buffer_delete(lg_b);
+				    server_send_lock_state();                              // and everyone who is locked in
+				    break;
+
+				case 41: // A player went down
+				    var dn_state = buffer_read(buff, buffer_u8);
+				    var dn_x = buffer_read(buff, buffer_f32);
+				    var dn_y = buffer_read(buff, buffer_f32);
+
+				    var dn_st = server_stats(sender);
+
+				    // Clients can report going DOWN, but cannot report revival.
+				    if (dn_state == 1 && !dn_st.down && !obj_server.game_won && !obj_server.game_lost) {
+
+				        dn_st.down = true;
+				        dn_st.deaths++;
+				        dn_st.mx = dn_x;
+				        dn_st.my = dn_y;
+				        dn_st.revive_progress = 0;
+
+				        server_send_marker(sender, true, dn_x, dn_y);
+				    }
+				    break;
+
+				case 42: // STATS: a player helped revive someone
+				    server_stats(sender).revives++;
+				    break;
 
 				default: // unknown message: skip the rest of this packet
                     buffer_seek(buff, buffer_seek_start, size);
                     break;
+
             }
         }
         break;

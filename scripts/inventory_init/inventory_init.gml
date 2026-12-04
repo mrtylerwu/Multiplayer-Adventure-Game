@@ -6,6 +6,8 @@ function inventory_init() {
 		medkit: { name: "Medkit", sprite: spr_medkit, obj: obj_medkit, max_stack: 1 },
 		ore: { name: "Ore", sprite: spr_ore, obj: obj_ore, max_stack: 20 },
 		vines: { name: "Vines", sprite: spr_vines, obj: obj_vines, max_stack: 20 },
+		apple: { name: "Apple", sprite: spr_apple, obj: obj_apple, max_stack: 20 },
+		berry: { name: "Berry", sprite: spr_berry, obj: obj_berry, max_stack: 20 },
 		
     };
     global.inv_cols = 6;
@@ -252,9 +254,11 @@ function resources_init() {
     if (variable_global_exists("resource_db")) exit;
     global.resource_db = {
         tree: { obj: obj_tree, hp: 40, drop_item: "wood",  drop_min: 3, drop_max: 5,
-	        bonus_item: "vines", bonus_chance: 0.5, bonus_min: 1, bonus_max: 2 },
+	        bonus_item: "vines", bonus_chance: 0.45, bonus_min: 1, bonus_max: 2,
+			bonus_item: "apple", bonus_chance: 0.35, bonus_min: 1, bonus_max: 1},
         rock: { obj: obj_rock, hp: 50, drop_item: "stone", drop_min: 5, drop_max: 7,
-			bonus_item: "ore", bonus_chance: 0.25, bonus_min: 1, bonus_max: 2 },
+			bonus_item: "ore", bonus_chance: 0.35, bonus_min: 1, bonus_max: 2,
+			bonus_item: "berry", bonus_chance: 0.35, bonus_min: 1, bonus_max: 3},
     };
 }
 

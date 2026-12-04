@@ -544,6 +544,7 @@ function chest_request_put(_slot, _item, _count) {
 function chest_request_take(_slot, _one) {
     if (!global.task_loaded) return;
     if (!is_struct(global.task_chest[_slot])) return;
+    global.chest_take_slot = _slot;       // remembered, so the stack knows where it came from when it arrives
     var b = buffer_create(8, buffer_grow, 1);
     buffer_write(b, buffer_u8, 33);
     buffer_write(b, buffer_u8, global.task_bid);
@@ -633,6 +634,10 @@ function draw_item_icon_tint(_item, _cx, _cy, _size, _alpha, _col) {
 }
 
 function bases_init() {
+	global.chest_take_slot = -1;       // which chest slot you last asked for a stack from
+    global.boost_total = 0;            // how many bases are complete (for the secret boosts)
+    global.boost_standard = 0;         // how many of those are ordinary (non-objective) bases
+	
     global.base_gui_open = false;
     global.ui_mode = 0;                // 0 = no base screen, 1 = starter base, 2 = a task base
 
@@ -663,6 +668,12 @@ function bases_init() {
     global.task_rows = [];             // [{ item, need, have }] from the server
     global.task_stage = [];            // how much of each row you have placed but not locked in
     global.task_chest = array_create(CHEST_SLOTS, -1);
+	
+	global.locked_in = false;          // you are locked in at the extraction zone
+    global.lock_ids = [];              // who is locked in (everyone's socket numbers)
+    global.lock_total = 0;
+    global.extract_msg = "";
+    global.extract_msg_timer = 0;
 }
 
 function task_panel_h(_rows, _special = false) {
@@ -706,16 +717,17 @@ function task_out_at(_mx, _my) {
     return point_in_rectangle(_mx, _my, sx, sy, sx + TASK_SLOT, sy + TASK_SLOT);
 }
 
-// lifts what you staged in a deposit slot onto the cursor (all of it, or just one)
+// lifts what you staged in a deposit slot onto the cursor (one stack at most, or just one item)
 function task_pick_up(_row, _one) {
     if (!global.task_loaded) return;
     var have = global.task_stage[_row];
     if (have <= 0) return;
-    var n = _one ? 1 : have;
+    var item = global.task_rows[_row].item;
+    var n = _one ? 1 : min(have, global.item_db[$ item].max_stack);    // anything more stays staged
     global.task_stage[_row] -= n;
-    obj_inventory.drag_from = -10 - _row;                       // below -1 = it didn't come from an inventory slot. this one remembers its row
-    obj_inventory.drag_item = { item: global.task_rows[_row].item, count: n };
-    obj_inventory.held_by_button = !_one;                       // a left press can become a drag
+    obj_inventory.drag_from = -10 - _row;                              // remembers its row
+    obj_inventory.drag_item = { item: item, count: n };
+    obj_inventory.held_by_button = !_one;
 }
 
 // asks for the reward (a totem piece). it arrives on your cursor
@@ -723,6 +735,7 @@ function task_request_reward() {
     if (!global.task_loaded) return;
     if (!global.task_done) { base_say("Complete the objective to unlock this."); return; }
     if (global.task_reward_taken) { base_say("The reward has already been taken."); return; }
+    global.chest_take_slot = -1;          // the reward doesn't come from a chest slot
     var b = buffer_create(4, buffer_grow, 1);
     buffer_write(b, buffer_u8, 37);
     buffer_write(b, buffer_u8, global.task_bid);
@@ -782,4 +795,387 @@ function server_send_base_task(_bid, _socket = -1) {
     if (_socket == -1) server_broadcast(b);
     else network_send_packet(_socket, b, buffer_tell(b));
     buffer_delete(b);
+}
+
+// counts the completed bases (called whenever one is completed)
+function boosts_recount() {
+    var total = 0;
+    var standard = 0;
+    for (var i = 0; i < instance_number(obj_structure); i++) {
+        var b = instance_find(obj_structure, i);
+        if (b.has_task && b.completed) {
+            total++;
+            if (!b.is_special) standard++;
+        }
+    }
+    global.boost_total = total;
+    global.boost_standard = standard;
+}
+
+// ================= extraction lock-in, stats and the end screen =================
+#macro DOWNED_MUST_LOCK_IN true    // true: ghosts (downed players) have to lock in too before the game can end. false: only living players matter
+
+function extract_say(_text) {
+    global.extract_msg = _text;
+    global.extract_msg_timer = 120;
+}
+
+// lock in (or out) at the extraction zone. _inside = is your player inside the zone
+function extract_toggle(_inside) {
+    if (!instance_exists(obj_player)) return;
+    var want = !global.locked_in;
+    if (want && !obj_player.is_down && !_inside) {
+        extract_say("Get inside the zone first.");
+        return;
+    }
+    var b = buffer_create(4, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 38);
+    buffer_write(b, buffer_u8, want ? 1 : 0);
+    buffer_write(b, buffer_u8, (inv_count("totem") >= 1) ? 1 : 0);    // are you carrying the totem?
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// is that player (a socket number) locked in?
+function lock_has(_pid) {
+    for (var i = 0; i < array_length(global.lock_ids); i++) {
+        if (global.lock_ids[i] == _pid) return true;
+    }
+    return false;
+}
+
+// call this from the revive code when you help bring someone back (it counts toward the Revives stat)
+function stats_report_revive() {
+    var b = buffer_create(4, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 42);
+    net_send_to_server(b);
+    buffer_delete(b);
+}
+
+// ---- server side ----
+// one player's stats (made the first time it's needed)
+function server_stats(_socket) {
+    var s = obj_server.pstats[? _socket];
+    if (is_undefined(s)) {
+        s = {
+    pieces: 0,
+    deaths: 0,
+    revived: 0,
+    revives: 0,
+    locked: false,
+    has_totem: false,
+    down: false,
+    revive_progress: 0,
+    revive_sync_clock: 0,
+    last_helpers: 0
+};
+        obj_server.pstats[? _socket] = s;
+    }
+    return s;
+}
+
+function server_array_has(_arr, _value) {
+    for (var i = 0; i < array_length(_arr); i++) {
+        if (_arr[i] == _value) return true;
+    }
+    return false;
+}
+
+// tells everyone who is locked in
+function server_send_lock_state() {
+    var ids = [];
+    for (var i = 0; i < ds_list_size(obj_server.clients); i++) {
+        var c = obj_server.clients[| i];
+        if (server_stats(c).locked) array_push(ids, c);
+    }
+    var b = buffer_create(64, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 40);
+    buffer_write(b, buffer_u8, ds_list_size(obj_server.clients));
+    buffer_write(b, buffer_u8, array_length(ids));
+    for (var k = 0; k < array_length(ids); k++) buffer_write(b, buffer_u16, ids[k]);
+    server_broadcast(b);
+    buffer_delete(b);
+}
+
+// everyone has locked in: work out the stats and send everyone to the end screen
+function server_end_game() {
+    obj_server.game_won = true;
+
+    // the team's facts
+    var pieces_got = 0;
+    var k = ds_map_find_first(obj_server.base_tasks);
+    while (!is_undefined(k)) {
+        var t = obj_server.base_tasks[? k];
+        if (t.special && t.reward_taken) pieces_got++;
+        k = ds_map_find_next(obj_server.base_tasks, k);
+    }
+    pieces_got = min(pieces_got, 3);
+    var assembled = obj_server.base_restored;
+    var retrieved = false;
+    for (var i = 0; i < ds_list_size(obj_server.clients); i++) {
+        var st = server_stats(obj_server.clients[| i]);
+        if (st.locked && st.has_totem) retrieved = true;
+    }
+    var tier = pieces_got * 20;
+    if (assembled) tier = retrieved ? 100 : 80;
+
+    var b = buffer_create(256, buffer_grow, 1);
+    buffer_write(b, buffer_u8, 43);
+    buffer_write(b, buffer_u8, ds_list_size(obj_server.clients));
+    for (var p = 0; p < ds_list_size(obj_server.clients); p++) {
+        var c = obj_server.clients[| p];
+        var s = server_stats(c);
+
+        // contribution: completed bases this player put materials into
+        var contrib = 0;
+        var bk = ds_map_find_first(obj_server.base_tasks);
+        while (!is_undefined(bk)) {
+            var bt = obj_server.base_tasks[? bk];
+            if (bt.done && variable_struct_exists(bt, "contributors") && server_array_has(bt.contributors, c)) contrib++;
+            bk = ds_map_find_next(obj_server.base_tasks, bk);
+        }
+
+        var net_deaths = max(0, s.deaths - s.revived);          // a death that was revived doesn't cost points
+        var final_score = clamp(tier - 5 * net_deaths, 0, 100);
+        var pname = obj_server.names[? c];
+        if (is_undefined(pname)) pname = "Player";
+
+        buffer_write(b, buffer_string, pname);
+        buffer_write(b, buffer_u8, contrib);
+        buffer_write(b, buffer_u8, s.pieces);
+        buffer_write(b, buffer_u8, s.deaths);
+        buffer_write(b, buffer_u8, s.revives);
+        buffer_write(b, buffer_u8, final_score);
+    }
+    buffer_write(b, buffer_u8, pieces_got);
+    buffer_write(b, buffer_u8, assembled ? 1 : 0);
+    buffer_write(b, buffer_u8, retrieved ? 1 : 0);
+    server_broadcast(b);
+    buffer_delete(b);
+}
+
+// can this item be used from the inventory (right click)?
+function item_is_usable(_item) {
+    return (_item == "medkit" || _item == "apple" || _item == "berry");
+}
+
+// a short message under the inventory (health already full, and so on)
+function inv_say(_text) {
+    obj_inventory.use_msg = _text;
+    obj_inventory.use_msg_timer = 90;
+}
+
+// uses one item from an inventory slot. returns true if it was used
+function item_use(_slot) {
+    var s = global.inv_slots[_slot];
+    if (!is_struct(s)) return false;
+
+    if (s.item == "medkit") {
+        if (!instance_exists(obj_player)) return false;
+        if (obj_player.hp <= 0) { inv_say("You can't use that while down."); return false; }
+        if (obj_player.hp >= obj_player.hp_max) { inv_say("Your health is already full."); return false; }
+
+        obj_player.hp = obj_player.hp_max;       // full health. the player's Step event tells the server
+        s.count -= 1;
+        if (s.count <= 0) global.inv_slots[_slot] = -1;
+        inv_say("Health restored!");
+        return true;
+    }
+	if (s.item == "apple" || s.item == "berry") {
+	    if (!instance_exists(obj_player)) return false;
+	    if (obj_player.hp <= 0) { inv_say("You can't use that while down."); return false; }
+	    if (obj_player.hp >= obj_player.hp_max) { inv_say("Your health is already full."); return false; }
+
+	    var heal_amount = 0;
+
+	    if (s.item == "apple") heal_amount = 10;
+	    if (s.item == "berry") heal_amount = 5;
+
+	    obj_player.hp = min(obj_player.hp + heal_amount, obj_player.hp_max);
+
+	    s.count -= 1;
+	    if (s.count <= 0) global.inv_slots[_slot] = -1;
+
+	    inv_say("You restored " + string(heal_amount) + " health!");
+	    return true;
+	}
+    return false;
+}
+
+// message 44: a downed player's imprint appears (_on = true) or goes away (_on = false)
+function server_write_marker(_b, _pid, _on, _x, _y) {
+    var nm = obj_server.names[? _pid];
+    if (is_undefined(nm)) nm = "";
+    buffer_write(_b, buffer_u8, 44);
+    buffer_write(_b, buffer_u16, _pid);
+    buffer_write(_b, buffer_u8, _on ? 1 : 0);
+    buffer_write(_b, buffer_f32, _x);
+    buffer_write(_b, buffer_f32, _y);
+    buffer_write(_b, buffer_string, nm);
+}
+
+// tells everyone
+function server_send_marker(_pid, _on, _x, _y) {
+    var b = buffer_create(32, buffer_grow, 1);
+    server_write_marker(b, _pid, _on, _x, _y);
+    server_broadcast(b);
+    buffer_delete(b);
+}
+
+// tells a newcomer about every imprint that already exists
+function server_send_markers(_socket) {
+    with (obj_server) {
+        var k = ds_map_find_first(pstats);
+        while (!is_undefined(k)) {
+            var st = pstats[? k];
+            if (st.down && variable_struct_exists(st, "mx")) {
+                var b = buffer_create(32, buffer_grow, 1);
+                server_write_marker(b, k, true, st.mx, st.my);
+                network_send_packet(_socket, b, buffer_tell(b));
+                buffer_delete(b);
+            }
+            k = ds_map_find_next(pstats, k);
+        }
+    }
+}
+
+function server_process_revivals() {
+
+    if (obj_server.game_won || obj_server.game_lost) return;
+
+    var dt = delta_time / 1000000;
+
+    for (var i = 0; i < ds_list_size(obj_server.clients); i++) {
+
+        var victim = obj_server.clients[| i];
+        var vst = server_stats(victim);
+
+        if (!vst.down) continue;
+
+        var helpers = 0;
+
+        // Count living players near the corpse
+        for (var j = 0; j < ds_list_size(obj_server.clients); j++) {
+
+            var helper = obj_server.clients[| j];
+
+            if (helper == victim) continue;
+
+            var hst = server_stats(helper);
+
+            if (hst.down || hst.locked) continue;
+
+            var hp_pos = obj_server.positions[? helper];
+
+            if (is_undefined(hp_pos)) continue;
+
+            if (point_distance(
+                hp_pos[0], hp_pos[1],
+                vst.mx, vst.my
+            ) <= obj_server.revive_range) {
+                helpers++;
+            }
+        }
+
+        // Nobody helping: reset the progress
+        if (helpers <= 0) {
+
+            vst.revive_progress = 0;
+
+        } else {
+
+            // One helper = 1/sec
+            // Every additional helper = +0.5/sec
+            var speeds = 10 + (helpers - 1) * 0.5;
+
+			vst.revive_progress += speeds * dt;
+			//vst.revive_progress = min(vst.revive_progress, 20);
+        }
+
+        vst.revive_progress = min(
+            vst.revive_progress,
+            obj_server.revive_required
+        );
+
+        // Synchronize bar updates at approximately 10 Hz per corpse
+        vst.revive_sync_clock += dt;
+
+        if (vst.revive_sync_clock >= 0.1 || helpers != vst.last_helpers) {
+
+            vst.revive_sync_clock = 0;
+            vst.last_helpers = helpers;
+
+            var pb = buffer_create(16, buffer_grow, 1);
+
+            buffer_write(pb, buffer_u8, 47);
+            buffer_write(pb, buffer_u16, victim);
+            buffer_write(pb, buffer_f32, vst.revive_progress);
+            buffer_write(pb, buffer_u8, helpers);
+
+            server_broadcast(pb);
+            buffer_delete(pb);
+        }
+
+        // Finished!
+        if (vst.revive_progress >= obj_server.revive_required) {
+
+            vst.down = false;
+            vst.revived++;
+
+            vst.revive_progress = 0;
+            vst.last_helpers = 0;
+
+            vst.locked = false;
+            vst.has_totem = false;
+
+            // Tell the revived player to restore health
+            var rb = buffer_create(1, buffer_grow, 1);
+
+            buffer_write(rb, buffer_u8, 45);
+
+            network_send_packet(victim, rb, buffer_tell(rb));
+            buffer_delete(rb);
+
+            // Remove corpse for everyone
+            server_send_marker(victim, false, 0, 0);
+
+            // Refresh extraction status
+            server_send_lock_state();
+
+            // Tell everyone about the revival
+            var revb = buffer_create(4, buffer_grow, 1);
+
+            buffer_write(revb, buffer_u8, 46);
+            buffer_write(revb, buffer_u16, victim);
+
+            server_broadcast(revb);
+            buffer_delete(revb);
+        }
+    }
+}
+
+function server_check_all_down() {
+
+    if (obj_server.game_won || obj_server.game_lost) return;
+
+    var total = ds_list_size(obj_server.clients);
+
+    if (total <= 0) return;
+
+    var everyone_down = true;
+
+    for (var i = 0; i < total; i++) {
+
+        var pid = obj_server.clients[| i];
+        var st = server_stats(pid);
+
+        if (!st.down) {
+            everyone_down = false;
+            break;
+        }
+    }
+
+    if (everyone_down) {
+        server_end_game(false);
+    }
 }

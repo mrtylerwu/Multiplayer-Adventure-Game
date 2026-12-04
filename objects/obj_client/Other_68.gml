@@ -188,12 +188,14 @@ switch (async_load[? "type"]) {
                     break;
 
                 case 17: // you got hit by another player
-                    var got_dmg = buffer_read(buff, buffer_u16);
-                    if (instance_exists(obj_player)) {
-                        obj_player.hp -= got_dmg;
-                        obj_player.hurt_timer = 10;
-                    }
-                    break;
+				    var got_dmg = buffer_read(buff, buffer_u16);
+				    with (obj_player) {
+				        if (object_index == obj_player && !global.locked_in) {
+				            hp -= got_dmg;
+				            hurt_timer = 10;
+				        }
+				    }
+				    break;
 
                 case 20: // a tree or rock's health changed
                     var hp_id = buffer_read(buff, buffer_u32);
@@ -346,12 +348,14 @@ switch (async_load[? "type"]) {
 				    var it_item = buffer_read(buff, buffer_string);
 				    var it_amt = buffer_read(buff, buffer_u16);
 				    var it_placed = false;
-				        if (it_kind == 1 && instance_exists(obj_inventory) && obj_inventory.drag_from == -1 && (ITEM_CLICK_CARRY || mouse_check_button(mb_left))) {
-				        obj_inventory.drag_from = -2;                       // -2 = it came from outside the inventory
+				    if (it_kind == 1 && instance_exists(obj_inventory) && obj_inventory.drag_from == -1 && (ITEM_CLICK_CARRY || mouse_check_button(mb_left))) {
+				        // below -1 means it didn't come from an inventory slot. -100 minus the slot number remembers which chest slot
+				        obj_inventory.drag_from = (global.chest_take_slot >= 0) ? -100 - global.chest_take_slot : -2;
 				        obj_inventory.drag_item = { item: it_item, count: it_amt };
 				        obj_inventory.held_by_button = mouse_check_button(mb_left);   // still holding the button = a drag, otherwise it sticks to the cursor
 				        it_placed = true;
 				    }
+				    global.chest_take_slot = -1;
 				    if (!it_placed) {
 				        var it_left = inventory_add(it_item, it_amt);
 				        if (it_left > 0) drop_item(it_item, it_left);
@@ -368,6 +372,91 @@ switch (async_load[? "type"]) {
 				            cm_b.special_found = true;
 				        }
 				    }
+				    boosts_recount();
+				    break;
+					
+				case 39: // EXTRACTION: the server's answer to your lock-in request
+				    global.locked_in = (buffer_read(buff, buffer_u8) == 1);
+				    if (buffer_read(buff, buffer_u8) == 1) extract_say("Get inside the zone first.");
+				    break;
+
+				case 40: // EXTRACTION: who is locked in
+				    global.lock_total = buffer_read(buff, buffer_u8);
+				    var lc_n = buffer_read(buff, buffer_u8);
+				    global.lock_ids = [];
+				    for (var lc_k = 0; lc_k < lc_n; lc_k++) array_push(global.lock_ids, buffer_read(buff, buffer_u16));
+				    break;
+
+				case 43: // THE END: everyone locked in. the stats arrive, then everyone goes to the end screen
+				    var rs_n = buffer_read(buff, buffer_u8);
+				    var rs_players = [];
+				    for (var rs_i = 0; rs_i < rs_n; rs_i++) {
+				        var rs_name = buffer_read(buff, buffer_string);
+				        var rs_contrib = buffer_read(buff, buffer_u8);
+				        var rs_pieces = buffer_read(buff, buffer_u8);
+				        var rs_deaths = buffer_read(buff, buffer_u8);
+				        var rs_revives = buffer_read(buff, buffer_u8);
+				        var rs_score = buffer_read(buff, buffer_u8);
+				        array_push(rs_players, { name: rs_name, contrib: rs_contrib, pieces: rs_pieces, deaths: rs_deaths, revives: rs_revives, score: rs_score });
+				    }
+				    var rs_got = buffer_read(buff, buffer_u8);
+				    var rs_assembled = (buffer_read(buff, buffer_u8) == 1);
+				    var rs_retrieved = (buffer_read(buff, buffer_u8) == 1);
+				    global.results = { players: rs_players, pieces_got: rs_got, assembled: rs_assembled, retrieved: rs_retrieved };
+				    room_goto(rm_win);
+				    break;
+					
+				case 44: // GHOST: a player's imprint appears or goes away
+				    var mk_pid = buffer_read(buff, buffer_u16);
+				    var mk_on = buffer_read(buff, buffer_u8);
+				    var mk_x = buffer_read(buff, buffer_f32);
+				    var mk_y = buffer_read(buff, buffer_f32);
+				    var mk_name = buffer_read(buff, buffer_string);
+
+				    var mk_old = corpses[? mk_pid];
+				    if (!is_undefined(mk_old) && instance_exists(mk_old)) with (mk_old) instance_destroy();
+				    ds_map_delete(corpses, mk_pid);
+
+				    if (mk_on == 1 && room == rm_game) {
+				        var mk_inst = instance_create_layer(mk_x, mk_y, "Instances", obj_corpse);
+						mk_inst.label = mk_name;
+						mk_inst.net_pid = mk_pid;
+						mk_inst.revive_progress = 0;
+						mk_inst.revive_helpers = 0;
+						corpses[? mk_pid] = mk_inst;
+				    }
+				    break;
+					
+				case 45: // Server says you have been revived
+
+				    with (obj_player) {
+				        hp = 50; //25;
+				        last_hp = -1;
+				    }
+
+				    break;
+
+
+				case 46: // Someone was successfully revived
+				    var revived_other = buffer_read(buff, buffer_u16);
+
+				    // The corpse is also removed through packet 44.
+				    // This packet is reserved for revival effects/statistics.
+				    break;
+
+
+				case 47:
+				    var rp_pid = buffer_read(buff, buffer_u16);
+				    var rp_progress = buffer_read(buff, buffer_f32);
+				    var rp_helpers = buffer_read(buff, buffer_u8);
+
+				    var rp_corpse = corpses[? rp_pid];
+
+				    if (!is_undefined(rp_corpse) && instance_exists(rp_corpse)) {
+				        rp_corpse.revive_progress = rp_progress;
+				        rp_corpse.revive_helpers = rp_helpers;
+				    }
+
 				    break;
             }
         }

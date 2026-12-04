@@ -38,13 +38,16 @@
   },
   "name":"Base Survival Adventure",
   "resources":[
+    {"id":{"name":"obj_apple","path":"objects/obj_apple/obj_apple.yy",},},
     {"id":{"name":"obj_axe","path":"objects/obj_axe/obj_axe.yy",},},
     {"id":{"name":"obj_base_large","path":"objects/obj_base_large/obj_base_large.yy",},},
     {"id":{"name":"obj_base_medium","path":"objects/obj_base_medium/obj_base_medium.yy",},},
     {"id":{"name":"obj_base_small","path":"objects/obj_base_small/obj_base_small.yy",},},
     {"id":{"name":"obj_base_start","path":"objects/obj_base_start/obj_base_start.yy",},},
+    {"id":{"name":"obj_berry","path":"objects/obj_berry/obj_berry.yy",},},
     {"id":{"name":"obj_client","path":"objects/obj_client/obj_client.yy",},},
     {"id":{"name":"obj_controller","path":"objects/obj_controller/obj_controller.yy",},},
+    {"id":{"name":"obj_corpse","path":"objects/obj_corpse/obj_corpse.yy",},},
     {"id":{"name":"Obj_corruptAphids","path":"objects/Obj_corruptAphids/Obj_corruptAphids.yy",},},
     {"id":{"name":"Obj_corruptGungler","path":"objects/Obj_corruptGungler/Obj_corruptGungler.yy",},},
     {"id":{"name":"Obj_corruptMastiff","path":"objects/Obj_corruptMastiff/Obj_corruptMastiff.yy",},},
@@ -61,6 +64,8 @@
     {"id":{"name":"obj_player","path":"objects/obj_player/obj_player.yy",},},
     {"id":{"name":"obj_remote_player","path":"objects/obj_remote_player/obj_remote_player.yy",},},
     {"id":{"name":"obj_resource","path":"objects/obj_resource/obj_resource.yy",},},
+    {"id":{"name":"obj_respawn_station","path":"objects/obj_respawn_station/obj_respawn_station.yy",},},
+    {"id":{"name":"obj_results","path":"objects/obj_results/obj_results.yy",},},
     {"id":{"name":"obj_rock","path":"objects/obj_rock/obj_rock.yy",},},
     {"id":{"name":"obj_server","path":"objects/obj_server/obj_server.yy",},},
     {"id":{"name":"obj_stone","path":"objects/obj_stone/obj_stone.yy",},},
@@ -90,15 +95,20 @@
     {"id":{"name":"totem_temp","path":"scripts/totem_temp/totem_temp.yy",},},
     {"id":{"name":"upgrade_power","path":"scripts/upgrade_power/upgrade_power.yy",},},
     {"id":{"name":"world_generation","path":"scripts/world_generation/world_generation.yy",},},
+<<<<<<< HEAD
     {"id":{"name":"anw","path":"sprites/anw/anw.yy",},},
     {"id":{"name":"spr_avatarBody","path":"sprites/spr_avatarBody/spr_avatarBody.yy",},},
     {"id":{"name":"spr_avatarFace","path":"sprites/spr_avatarFace/spr_avatarFace.yy",},},
     {"id":{"name":"spr_avatarHair","path":"sprites/spr_avatarHair/spr_avatarHair.yy",},},
+=======
+    {"id":{"name":"spr_apple","path":"sprites/spr_apple/spr_apple.yy",},},
+>>>>>>> origin/Tyler
     {"id":{"name":"spr_axe","path":"sprites/spr_axe/spr_axe.yy",},},
     {"id":{"name":"spr_base_large","path":"sprites/spr_base_large/spr_base_large.yy",},},
     {"id":{"name":"spr_base_medium","path":"sprites/spr_base_medium/spr_base_medium.yy",},},
     {"id":{"name":"spr_base_small","path":"sprites/spr_base_small/spr_base_small.yy",},},
     {"id":{"name":"spr_base_start","path":"sprites/spr_base_start/spr_base_start.yy",},},
+    {"id":{"name":"spr_berry","path":"sprites/spr_berry/spr_berry.yy",},},
     {"id":{"name":"spr_clusters","path":"sprites/spr_clusters/spr_clusters.yy",},},
     {"id":{"name":"Spr_corruptMastiff","path":"sprites/Spr_corruptMastiff/Spr_corruptMastiff.yy",},},
     {"id":{"name":"spr_extraction","path":"sprites/spr_extraction/spr_extraction.yy",},},
@@ -109,6 +119,11 @@
     {"id":{"name":"spr_medkit","path":"sprites/spr_medkit/spr_medkit.yy",},},
     {"id":{"name":"spr_ore","path":"sprites/spr_ore/spr_ore.yy",},},
     {"id":{"name":"spr_pickaxe","path":"sprites/spr_pickaxe/spr_pickaxe.yy",},},
+<<<<<<< HEAD
+=======
+    {"id":{"name":"spr_player","path":"sprites/spr_player/spr_player.yy",},},
+    {"id":{"name":"spr_respawn_station","path":"sprites/spr_respawn_station/spr_respawn_station.yy",},},
+>>>>>>> origin/Tyler
     {"id":{"name":"spr_sand","path":"sprites/spr_sand/spr_sand.yy",},},
     {"id":{"name":"spr_stone","path":"sprites/spr_stone/spr_stone.yy",},},
     {"id":{"name":"spr_sword","path":"sprites/spr_sword/spr_sword.yy",},},

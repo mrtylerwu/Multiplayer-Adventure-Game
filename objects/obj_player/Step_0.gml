@@ -11,8 +11,12 @@ if (len > 0) {
     v /= len;
 }
 
-// ---- speed and stamina ----
-var moving = can_move && (h != 0 || v != 0);
+// ---- speed and stamina (with the secret boosts from completed bases) ----
+var speed_mult = 1 + boost_speed_per_base * global.boost_total;
+var recover_mult = 1 + boost_regen_per_base * global.boost_total;
+var drain_mult = 1 - boost_drain_per_base * min(global.boost_standard, boost_drain_max_bases);
+
+var moving = can_move && !global.locked_in && (h != 0 || v != 0);
 
 if (staminaBar <= 0) exhausted = true;
 if (staminaBar >= stamina_recover) exhausted = false;
@@ -24,13 +28,15 @@ var feet_x = (bbox_left + bbox_right) / 2;
 in_water = !world_land_at_px(feet_x, bbox_bottom);
 if (in_water) current_speed = sprinting ? water_run_speed : water_walk_speed;
 
-if (sprinting) staminaBar -= stamina_drain;
-else if (moving) staminaBar += stamina_regen_moving;
-else staminaBar += stamina_regen_idle;
+current_speed *= speed_mult;          // walking, sprinting and wading all get the speed boost
+
+if (sprinting && !is_down) staminaBar -= stamina_drain * drain_mult;
+else if (moving) staminaBar += stamina_regen_moving * recover_mult;
+else staminaBar += stamina_regen_idle * recover_mult;
 staminaBar = clamp(staminaBar, 0, stamina_max);
 
 // ---- movement (trees and rocks block you) ----
-if (can_move == true) {
+if (can_move == true && !global.locked_in) {
     // Horizontal movement
     if (h != 0) {
         var dx = h * current_speed;
@@ -90,6 +96,18 @@ if (damage_timer > 0)
     last_x = x;
     last_y = y;
 
+// ---- the secret health regeneration (4 or more ordinary bases complete) ----
+var regen_every = regen_table[clamp(global.boost_standard, 0, 6)];
+if (regen_every > 0 && hp > 0 && hp < hp_max) {
+    regen_clock += delta_time / 1000000;            // real seconds, whatever the frame rate
+    if (regen_clock >= regen_every) {
+        hp += 1;
+        regen_clock = 0;
+    }
+} else {
+    regen_clock = 0;
+}
+
 // keep health in range, and tell the server whenever it changes
 hp = clamp(hp, 0, hp_max);
 if (hp != last_hp && instance_exists(obj_client)) {
@@ -103,8 +121,8 @@ if (hp != last_hp && instance_exists(obj_client)) {
 }
 
 // TEMPORARY test keys, delete once real damage exists: K = take 10, L = heal 10
-//if (keyboard_check_pressed(ord("K"))) hp -= 10;
-//if (keyboard_check_pressed(ord("L"))) hp += 10;
+if (keyboard_check_pressed(ord("K")) && !global.locked_in) hp -= 10;
+if (keyboard_check_pressed(ord("L")) && !global.locked_in) hp += 10;
 
 // TEMPORARY: F4 teleports you next to the extraction zone
 if (keyboard_check_pressed(vk_f4) && instance_exists(obj_extraction)) {
@@ -154,12 +172,54 @@ if (keyboard_check_pressed(vk_f8)) {
     for (var mi = 0; mi < 4; mi++) inventory_add(mats[mi], 20);
 }
 
-depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand behind a tree
-
 // TEMPORARY: Press F6 to receive 5 Ore
 if (keyboard_check_pressed(vk_f6))
 {
     inventory_add("ore", 5);
 
     show_debug_message("CHEAT: Added 5 Ore!");
+}
+// TEMPORARY: F9 fakes one more completed base to test the boosts, F10 resets them
+if (keyboard_check_pressed(vk_f9)) {
+    global.boost_total = min(9, global.boost_total + 1);
+    global.boost_standard = min(6, global.boost_standard + 1);
+}
+if (keyboard_check_pressed(vk_f10)) {
+    global.boost_total = 0;
+    global.boost_standard = 0;
+}
+
+depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand behind a tree
+
+// ---- down state: leave an imprint when you fall, and return to it when you're revived ----
+var now_down = (hp <= 0);
+
+if (now_down != is_down) {
+
+    is_down = now_down;
+
+    if (is_down) {
+        death_x = x;
+        death_y = y;
+
+        // Only the initial down event is reported.
+        // Revival is controlled by the server.
+        var dnb = buffer_create(12, buffer_grow, 1);
+
+        buffer_write(dnb, buffer_u8, 41);
+        buffer_write(dnb, buffer_u8, 1);
+        buffer_write(dnb, buffer_f32, death_x);
+        buffer_write(dnb, buffer_f32, death_y);
+
+        net_send_to_server(dnb);
+        buffer_delete(dnb);
+
+    } else {
+
+        // The server has revived us.
+        x = death_x;
+        y = death_y;
+
+        global.locked_in = false;
+    }
 }

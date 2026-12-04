@@ -1,7 +1,7 @@
 // Draw GUI
 if (!instance_exists(obj_player)) exit;
 
-draw_text(20, 450, "ui_mode " + string(global.ui_mode) + "   task_bid " + string(global.task_bid) + "   base_gui_open " + string(global.base_gui_open));
+//draw_text(20, 450, "ui_mode " + string(global.ui_mode) + "   task_bid " + string(global.task_bid) + "   base_gui_open " + string(global.base_gui_open));
 
 var hx = hud_x;
 var bw = 240;      // your bar
@@ -77,7 +77,7 @@ draw_set_color(c_white);
 // DEBUG: delete when we've found it
 var dbx = hud_x;
 var dby = 300;
-draw_set_color(c_yellow);
+/*draw_set_color(c_yellow);
 draw_text(dbx, dby, "servers: " + string(instance_number(obj_server)) + "   clients: " + string(instance_number(obj_client)) + "   remote players: " + string(instance_number(obj_remote_player)));
 dby += 20;
 if (instance_exists(obj_server)) {
@@ -90,16 +90,19 @@ with (obj_remote_player) {
     draw_text(dbx, dby, "pid " + string(net_pid) + "   hp " + string(hp) + "   at " + string(round(x)) + ", " + string(round(y)));
 }
 draw_set_color(c_white);
+*/
 
 
 // DEBUG: totem pieces (delete when found)
 var td_x = display_get_gui_width() - 20;
 var td_y = 270;                      // just below the minimap
+/*
 draw_set_halign(fa_right);
 draw_set_color(c_yellow);
 
 draw_text(td_x, td_y, "TOTEM_ON: " + string(TOTEM_ON) + "   item list has totem1: " + string(variable_struct_exists(global.item_db, "totem1")));
 td_y += 20;
+*/
 
 if (instance_exists(obj_server)) {
     var ts = 0;
@@ -109,11 +112,11 @@ if (instance_exists(obj_server)) {
         if (string_copy(wi.item, 1, 5) == "totem") ts++;
         tk = ds_map_find_next(obj_server.world_items, tk);
     }
-    draw_text(td_x, td_y, "server has " + string(ts) + " totem pieces (" + string(ds_map_size(obj_server.world_items)) + " items total)");
+    //draw_text(td_x, td_y, "server has " + string(ts) + " totem pieces (" + string(ds_map_size(obj_server.world_items)) + " items total)");
     td_y += 20;
 }
 
-draw_text(td_x, td_y, "this game: totem1 x" + string(instance_number(obj_totem1)) + "  totem2 x" + string(instance_number(obj_totem2)) + "  totem3 x" + string(instance_number(obj_totem3)));
+//draw_text(td_x, td_y, "this game: totem1 x" + string(instance_number(obj_totem1)) + "  totem2 x" + string(instance_number(obj_totem2)) + "  totem3 x" + string(instance_number(obj_totem3)));
 td_y += 20;
 
 for (var tn = 0; tn < instance_number(obj_pickup); tn++) {
@@ -123,7 +126,7 @@ for (var tn = 0; tn < instance_number(obj_pickup); tn++) {
         td_y += 20;
     }
 }
-if (instance_exists(obj_player)) draw_text(td_x, td_y, "you at " + string(round(obj_player.x)) + ", " + string(round(obj_player.y)));
+//if (instance_exists(obj_player)) draw_text(td_x, td_y, "you at " + string(round(obj_player.x)) + ", " + string(round(obj_player.y)));
 
 draw_set_halign(fa_left);
 draw_set_color(c_white);
@@ -165,7 +168,7 @@ if (dbg_show) {
         var xs = instance_find(obj_extraction, x2);
         array_push(L, "IN GAME: extraction at " + string(round(xs.x)) + ", " + string(round(xs.y)) + "   sprite " + string(xs.sprite_index) + "   on minimap " + string(xs.map_visible));
     }
-
+/*
     // what the server believes is lying on the ground
     if (instance_exists(obj_server)) {
         var n_wood = 0;
@@ -201,7 +204,7 @@ if (dbg_show) {
         if (sbi.is_special) array_push(L, "OBJECTIVE " + object_get_name(sbi.object_index) + " at " + string(round(sbi.x)) + ", " + string(round(sbi.y)) + "   found " + string(sbi.special_found));
     }
 
-            // draw it in the bottom-right corner, growing upward
+    // draw it in the bottom-right corner, growing upward
     draw_set_halign(fa_right);
     var line_h = 15;
     var dbg_x = display_get_gui_width() - 20;
@@ -212,6 +215,17 @@ if (dbg_show) {
         draw_set_color(c_yellow);
         draw_text_transformed(dbg_x, dbg_y + row * line_h, L[row], 0.7, 0.7, 0);
     }
+    draw_set_halign(fa_left);
+    draw_set_color(c_white);
+	*/
+}
+
+
+// extraction: who has locked in
+if (array_length(global.lock_ids) > 0) {
+    draw_set_halign(fa_center);
+    draw_set_color(c_yellow);
+    draw_text(display_get_gui_width() / 2, 20, "Extraction: " + string(array_length(global.lock_ids)) + " / " + string(global.lock_total) + " locked in");
     draw_set_halign(fa_left);
     draw_set_color(c_white);
 }

@@ -1,5 +1,5 @@
 // obj_inventory, Step
-
+if (use_msg_timer > 0) use_msg_timer--;
 // closed while carrying a stack (E, Esc or the X on a base screen): put it away
 if (!global.inv_open && drag_from != -1) return_held();
 
@@ -148,8 +148,13 @@ if (mouse_check_button_released(mb_left) && held_by_button) {
                 else { drag_from = -1; drag_item = -1; }
             }
         } else if (chest_hover != -1) {
-            var sent_d = chest_request_put(chest_hover, drag_item.item, drag_item.count);
-            drag_item.count -= sent_d;
+            // released on the chest slot it was lifted from = a click, so it stays on the cursor
+            if (drag_from != -100 - chest_hover) {
+                var sent_d = chest_request_put(chest_hover, drag_item.item, drag_item.count);
+                drag_item.count -= sent_d;
+                if (drag_item.count > 0) return_held();
+                else { drag_from = -1; drag_item = -1; }
+            }
             if (drag_item.count > 0) return_held();
             else { drag_from = -1; drag_item = -1; }
         } else if (hover_slot != -1 && hover_slot != drag_from) {
@@ -193,5 +198,7 @@ if (mouse_check_button_pressed(mb_right)) {
         task_pick_up(task_hover, true);                                       // lift one staged item
     } else if (!holding && chest_hover != -1) {
         chest_request_take(chest_hover, true);                                // lift one out of the chest
+    } else if (!holding && hover_slot != -1 && is_struct(global.inv_slots[hover_slot]) && item_is_usable(global.inv_slots[hover_slot].item)) {
+        item_use(hover_slot);                                                 // right click an item to use it
     }
 }

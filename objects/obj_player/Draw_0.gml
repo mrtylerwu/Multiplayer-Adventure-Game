@@ -1,9 +1,21 @@
-image_blend = (hurt_timer > 0) ? c_red : c_white;
 
-if (view_current == 1) {
-    // Keep original player drawing on the minimap.
-    draw_self();
-} else {
+﻿// ========================================
+// OBJ_PLAYER - DRAW EVENT
+// ========================================
+
+// Player flashes red when damaged
+var tint = (hurt_timer > 0) ? c_red : c_white;
+
+// Downed players become transparent
+var player_alpha = is_down ? 0.45 : 1;
+
+// ========================================
+// MAIN GAMEPLAY VIEW
+// ========================================
+
+if (view_current == 0)
+{
+    // Get customized appearance
     var body_frame = variable_global_exists("avatar_color_id")
         ? global.avatar_color_id : 0;
 
@@ -13,26 +25,34 @@ if (view_current == 1) {
     var hair_frame = variable_global_exists("avatar_hair_id")
         ? global.avatar_hair_id : 0;
 
-    // Body
-    draw_sprite_ext(spr_avatarBody, body_frame, x, y,
-        image_xscale, image_yscale, image_angle,
-        image_blend, image_alpha);
+    // Draw body
+    draw_sprite_ext(
+        spr_avatarBody, body_frame,
+        x, y,
+        image_xscale, image_yscale,
+        image_angle, tint, player_alpha
+    );
 
-    // Face
-    draw_sprite_ext(spr_avatarFace, face_frame, x, y,
-        image_xscale, image_yscale, image_angle,
-        image_blend, image_alpha);
+    // Draw face
+    draw_sprite_ext(
+        spr_avatarFace, face_frame,
+        x, y,
+        image_xscale, image_yscale,
+        image_angle, tint, player_alpha
+    );
 
-    // Hair
-    draw_sprite_ext(spr_avatarHair, hair_frame, x, y,
-        image_xscale, image_yscale, image_angle,
-        image_blend, image_alpha);
-}
+    // Draw hair
+    draw_sprite_ext(
+        spr_avatarHair, hair_frame,
+        x, y,
+        image_xscale, image_yscale,
+        image_angle, tint, player_alpha
+    );
 
-image_blend = c_white;
+    // ========================================
+    // PLAYER NAME TAG
+    // ========================================
 
-if (view_current == 0) {
-    // Name tag
     var nm = my_player_name();
     var tx = (bbox_left + bbox_right) / 2;
     var ty = bbox_top - 35;
@@ -40,26 +60,58 @@ if (view_current == 0) {
     draw_set_halign(fa_center);
     draw_set_valign(fa_bottom);
 
-    // Text shadow
+    // Name shadow
     draw_set_color(c_black);
     draw_text(tx + 1, ty + 1, nm);
 
-    // Name text
+    // Player name
     draw_set_color(c_white);
     draw_text(tx, ty, nm);
 
+    // ========================================
+    // LOCKED IN STATUS (TYLER'S FEATURE)
+    // ========================================
+
+    if (variable_global_exists("locked_in"))
+    {
+        if (global.locked_in)
+        {
+            draw_set_color(c_yellow);
+            draw_text(tx, bbox_top - 55, "LOCKED IN");
+        }
+    }
+
+    // Reset drawing settings
     draw_set_halign(fa_left);
     draw_set_valign(fa_top);
+    draw_set_color(c_white);
+}
 
-} else if (view_current == 1) {
-    // Minimap marker: lime = you
-    var mm_s = view_wport[1] / camera_get_view_width(view_camera[1]);
+// ========================================
+// MINIMAP VIEW
+// ========================================
 
+else if (view_current == 1)
+{
+    // Draw original minimap player sprite
+    draw_self();
+
+    // Minimap marker
+    var mm_s = view_wport[1] /
+        camera_get_view_width(view_camera[1]);
+
+    // Black outline
     draw_set_color(c_black);
     draw_circle(x, y, 5 / mm_s, false);
 
+    // Green center
     draw_set_color(c_lime);
     draw_circle(x, y, 3 / mm_s, false);
 
+    // Reset
     draw_set_color(c_white);
 }
+
+// Restore sprite drawing properties
+image_blend = c_white;
+image_alpha = 1;
