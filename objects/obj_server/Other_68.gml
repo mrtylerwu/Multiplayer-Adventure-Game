@@ -3,9 +3,15 @@ last_type = async_load[? "type"];
 
 switch (async_load[? "type"]) {
     case network_type_connect:
-        ds_list_add(clients, async_load[? "socket"]);
-		
-        break;
+	{
+	    var new_socket = async_load[? "socket"];
+
+	    ds_list_add(clients, new_socket);
+
+	    // Sword, Axe, Pickaxe, Fishing Rod
+	    player_upgrades[? new_socket] = [0, 0, 0, 0];
+	}
+	break;
 
     case network_type_disconnect:
         var dc_i = ds_list_find_index(clients, async_load[? "socket"]);
@@ -15,6 +21,12 @@ switch (async_load[? "type"]) {
         ds_map_delete(healths, async_load[? "socket"]);
         ds_map_delete(avatars, async_load[? "socket"]);
         server_broadcast_lobby();
+		var upgrade_socket = async_load[? "socket"];
+
+		if (ds_map_exists(player_upgrades, upgrade_socket))
+		{
+		    ds_map_delete(player_upgrades, upgrade_socket);
+		}
         break;
 
     case network_type_data:
@@ -54,24 +66,53 @@ switch (async_load[? "type"]) {
                     buffer_delete(out);
                     break;					
 				
-                case 5: // a player swung a tool: pass it on to everyone else
-                    var swing_tool = buffer_read(buff, buffer_u8);
-                    var swing_aim = buffer_read(buff, buffer_f32);
-                    var swing_sweep = buffer_read(buff, buffer_s8);
+                
+				case 5: // Broadcast upgraded swing
+				{
+				    var swing_tool = buffer_read(buff, buffer_u8);
+				    var swing_aim = buffer_read(buff, buffer_f32);
+				    var swing_sweep = buffer_read(buff, buffer_s8);
 
-                    var swb = buffer_create(16, buffer_grow, 1);
-                    buffer_write(swb, buffer_u8, 6);
-                    buffer_write(swb, buffer_u16, sender);
-                    buffer_write(swb, buffer_u8, swing_tool);
-                    buffer_write(swb, buffer_f32, swing_aim);
-                    buffer_write(swb, buffer_s8, swing_sweep);
+				    var swing_level = 0;
 
-                    for (var sw_i = 0; sw_i < ds_list_size(clients); sw_i++) {
-                        var sw_c = clients[| sw_i];
-                        if (sw_c != sender) network_send_packet(sw_c, swb, buffer_tell(swb));
-                    }
-                    buffer_delete(swb);
-                    break;
+				    // Get the sender's tool upgrade level
+				    if (ds_map_exists(player_upgrades, sender))
+				    {
+				        var levels = player_upgrades[? sender];
+
+				        if (swing_tool < array_length(levels))
+				        {
+				            swing_level = clamp(levels[swing_tool], 0, 5);
+				        }
+				    }
+
+				    // Build packet 6 for the receiving players
+				    var swb = buffer_create(16, buffer_grow, 1);
+
+				    buffer_write(swb, buffer_u8, 6);
+				    buffer_write(swb, buffer_u16, sender);
+				    buffer_write(swb, buffer_u8, swing_tool);
+				    buffer_write(swb, buffer_f32, swing_aim);
+				    buffer_write(swb, buffer_s8, swing_sweep);
+
+				    // NEW: include the upgrade level
+				    buffer_write(swb, buffer_u8, swing_level);
+
+				    for (var sw_i = 0; sw_i < ds_list_size(clients); sw_i++)
+				    {
+				        var sw_c = clients[| sw_i];
+
+				        if (sw_c != sender)
+				        {
+				            network_send_packet(sw_c, swb, buffer_tell(swb));
+				        }
+				    }
+
+				    buffer_delete(swb);
+				}
+				break;
+
+                    
 
                 case 45: // a player told us what their avatar looks like: remember it and tell everyone else
                     var av_body = buffer_read(buff, buffer_u8);
@@ -508,6 +549,38 @@ switch (async_load[? "type"]) {
 				        server_send_base_task(rw_id);                                          // the slot empties for everyone
 				    }
 				    break;
+				
+				case 70: // Receive tool upgrade
+				{
+				    var upgrade_tool = buffer_read(buff, buffer_u8);
+				    var upgrade_level = buffer_read(buff, buffer_u8);
+
+				    if (ds_map_exists(player_upgrades, sender))
+				    {
+				        var levels = player_upgrades[? sender];
+
+				        if (upgrade_tool < array_length(levels))
+				        {
+				            var old_level = levels[upgrade_tool];
+
+				            if (upgrade_level == old_level + 1 &&
+				                upgrade_level <= 5)
+				            {
+				                levels[upgrade_tool] = upgrade_level;
+				                player_upgrades[? sender] = levels;
+
+				                show_debug_message(
+				                    "SERVER UPGRADE | Player: " +
+				                    string(sender) +
+				                    " Tool: " + string(upgrade_tool) +
+				                    " Level: " + string(upgrade_level)
+				                );
+				            }
+				        }
+				    }
+				}
+				break;
+
 
 				default: // unknown message: skip the rest of this packet
                     buffer_seek(buff, buffer_seek_start, size);

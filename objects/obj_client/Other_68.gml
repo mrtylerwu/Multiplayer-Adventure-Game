@@ -67,21 +67,40 @@ switch (async_load[? "type"]) {
                     room_goto(rm_game);
                     break;
 
-                case 6: // someone else swung a tool
-                    var spid = buffer_read(buff, buffer_u16);
-                    var stool = buffer_read(buff, buffer_u8);
-                    var saim = buffer_read(buff, buffer_f32);
-                    var ssweep = buffer_read(buff, buffer_s8);
+                
+				case 6: // Another player's upgraded swing
+				{
+				    var spid = buffer_read(buff, buffer_u16);
+				    var stool = buffer_read(buff, buffer_u8);
+				    var saim = buffer_read(buff, buffer_f32);
+				    var ssweep = buffer_read(buff, buffer_s8);
 
-                    var rp = remote_players[? spid];
-                    if (!is_undefined(rp) && instance_exists(rp) && stool < array_length(global.tool_list)) {
-                        var sw = instance_create_layer(rp.x, rp.y, "Instances", obj_swing);
-                        sw.owner = rp.id;
-                        sw.tool = stool;
-                        sw.aim = saim;
-                        sw.sweep = ssweep;
-                    }
-                    break;
+				    // NEW: upgraded swing level
+				    var slevel = buffer_read(buff, buffer_u8);
+
+				    var rp = remote_players[? spid];
+
+				    if (!is_undefined(rp) &&
+				        instance_exists(rp) &&
+				        stool < array_length(global.tool_list))
+				    {
+				        var sw = instance_create_layer(
+				            rp.x, rp.y,
+				            "Instances",
+				            obj_swing
+				        );
+
+				        sw.owner = rp.id;
+				        sw.tool = stool;
+				        sw.aim = saim;
+				        sw.sweep = ssweep;
+
+				        // Pass the remote player's upgrade level
+				        sw.remote_upgrade_level = clamp(slevel, 0, 5);
+				    }
+				}
+				break;
+
 
                 case 46: // another player's avatar look
                     var apid = buffer_read(buff, buffer_u16);
