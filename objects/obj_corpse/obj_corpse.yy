@@ -30,7 +30,10 @@
   "resourceType":"GMObject",
   "resourceVersion":"2.0",
   "solid":false,
-  "spriteId":null,
+  "spriteId":{
+    "name":"spr_tombstone",
+    "path":"sprites/spr_tombstone/spr_tombstone.yy",
+  },
   "spriteMaskId":null,
   "visible":true,
 }
