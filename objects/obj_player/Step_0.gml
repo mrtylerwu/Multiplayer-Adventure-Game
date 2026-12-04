@@ -71,6 +71,18 @@ if ((!sent_start || x != last_x || y != last_y) && instance_exists(obj_client)) 
     buffer_delete(b);
 }
 
+// tell the server what my avatar looks like (once, when the game starts)
+if (!sent_avatar && instance_exists(obj_client)) {
+    sent_avatar = true;
+    var ab = buffer_create(8, buffer_grow, 1);
+    buffer_write(ab, buffer_u8, 45);
+    buffer_write(ab, buffer_u8, variable_global_exists("avatar_color_id") ? global.avatar_color_id : 0);
+    buffer_write(ab, buffer_u8, variable_global_exists("avatar_face_id")  ? global.avatar_face_id  : 0);
+    buffer_write(ab, buffer_u8, variable_global_exists("avatar_hair_id")  ? global.avatar_hair_id  : 0);
+    network_send_packet(obj_client.socket, ab, buffer_tell(ab));
+    buffer_delete(ab);
+}
+
 if (damage_timer > 0)
 {
     damage_timer -= 1 / room_speed;

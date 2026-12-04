@@ -3,6 +3,7 @@ clients = ds_list_create();
 names = ds_map_create();          // socket -> player name
 positions = ds_map_create();      // socket -> [x, y]
 healths = ds_map_create();        // socket -> [hp, hp_max]
+avatars = ds_map_create();        // socket -> [body, face, hair]
 world_items = ds_map_create();    // items lying on the ground
 next_item_id = 1;
 resources = ds_map_create();      // trees and rocks: net_id -> { type, x, y, hp }
@@ -42,5 +43,9 @@ init_log = "server_init_world has NOT run";
 
 // Base objectives
 base_tasks = ds_map_create();
-//Socket ID -> array of tool upgrades
+
 player_upgrades = ds_map_create()
+
+// Enemy synchronization
+enemy_sync_timer = 0;
+enemy_sync_interval = 3;

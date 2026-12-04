@@ -14,6 +14,7 @@ switch (async_load[? "type"]) {
         break;
 
     case network_type_data:
+        if (async_load[? "id"] != socket) break;   // ignore data that isn't from my server connection
         var buff = async_load[? "buffer"];
         var size = async_load[? "size"];
         buffer_seek(buff, buffer_seek_start, 0);
@@ -38,6 +39,12 @@ switch (async_load[? "type"]) {
                         if (!is_undefined(ph)) {
                             pl_inst.hp = ph[0];
                             pl_inst.hp_max = ph[1];
+                        }
+                        var pav = pending_avatar[? pid];
+                        if (!is_undefined(pav)) {
+                            pl_inst.avatar_body = pav[0];
+                            pl_inst.avatar_face = pav[1];
+                            pl_inst.avatar_hair = pav[2];
                         }
                     }
                     pl_inst.target_x = px;
@@ -73,6 +80,20 @@ switch (async_load[? "type"]) {
                         sw.tool = stool;
                         sw.aim = saim;
                         sw.sweep = ssweep;
+                    }
+                    break;
+
+                case 46: // another player's avatar look
+                    var apid = buffer_read(buff, buffer_u16);
+                    var a_body = buffer_read(buff, buffer_u8);
+                    var a_face = buffer_read(buff, buffer_u8);
+                    var a_hair = buffer_read(buff, buffer_u8);
+                    pending_avatar[? apid] = [a_body, a_face, a_hair];   // kept so it survives room changes
+                    var ainst = remote_players[? apid];
+                    if (!is_undefined(ainst) && instance_exists(ainst)) {
+                        ainst.avatar_body = a_body;
+                        ainst.avatar_face = a_face;
+                        ainst.avatar_hair = a_hair;
                     }
                     break;
 
@@ -173,6 +194,37 @@ switch (async_load[? "type"]) {
                     }
                     ds_map_delete(resource_nodes, gone_id);
                     break;
+				
+				
+				case 61: // Synchronize enemy positions
+
+				    var sync_count = buffer_read(buff, buffer_u16);
+
+				    for (var si = 0; si < sync_count; si++) {
+
+				        var sync_id = buffer_read(buff, buffer_u32);
+				        var sync_x = buffer_read(buff, buffer_f32);
+				        var sync_y = buffer_read(buff, buffer_f32);
+				        var sync_angle = buffer_read(buff, buffer_f32);
+				        var sync_hp = buffer_read(buff, buffer_f32);
+				        var sync_enraged = buffer_read(buff, buffer_u8);
+
+				        var sync_enemy = world_enemies[? sync_id];
+
+				        if (!is_undefined(sync_enemy)
+				        && instance_exists(sync_enemy)) {
+
+				            sync_enemy.target_x = sync_x;
+				            sync_enemy.target_y = sync_y;
+				            sync_enemy.target_angle = sync_angle;
+
+				            sync_enemy.total_health = sync_hp;
+				            sync_enemy.is_enraged = (sync_enraged == 1);
+				        }
+				    }
+
+				    break;
+
 				
 				case 60: // an enemy's health changed
 				    var enemy_hp_id = buffer_read(buff, buffer_u32);

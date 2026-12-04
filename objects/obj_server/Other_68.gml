@@ -2,17 +2,10 @@ async_count++;                                   // debug, safe to delete
 last_type = async_load[? "type"];
 
 switch (async_load[? "type"]) {
-	case network_type_connect:
-	{
-		var new_socket = async_load[? "socket"];
-
-		ds_list_add(clients, new_socket);
-
-		// Each player starts with no upgrades
-		player_upgrades[? new_socket] = [0, 0, 0, 0];
-
-		break;
-	}
+    case network_type_connect:
+        ds_list_add(clients, async_load[? "socket"]);
+		
+        break;
 
     case network_type_disconnect:
         var dc_i = ds_list_find_index(clients, async_load[? "socket"]);
@@ -20,14 +13,13 @@ switch (async_load[? "type"]) {
         ds_map_delete(names, async_load[? "socket"]);
         ds_map_delete(positions, async_load[? "socket"]);
         ds_map_delete(healths, async_load[? "socket"]);
+        ds_map_delete(avatars, async_load[? "socket"]);
         server_broadcast_lobby();
-		var dc_socket = async_load[? "socket"];
-		if(ds_map_exists(player_upgrades,dc_socket)){
-			ds_map_delete(player_upgrades,dc_socket)
-		}
         break;
 
     case network_type_data:
+		var sender = async_load[? "id"];
+    	if (ds_list_find_index(clients, sender) == -1) break;   // ignore data that isn't from a connected client
         packets_received++;
         var buff = async_load[? "buffer"];
         var size = async_load[? "size"];
@@ -36,15 +28,7 @@ switch (async_load[? "type"]) {
 
         // one packet can hold several messages, so read until it's empty
         while (buffer_tell(buff) < size) {
-            var packet_start = buffer_tell(buff);
-			var msg_id = buffer_read(buff, buffer_u8);
-
-			show_debug_message(
-   				"SERVER | Packet ID: " + string(msg_id)
-   				+ " | Size: " + string(size)
-    			+ " | Start: " + string(packet_start)
-    			+ " | Remaining: " + string(size - buffer_tell(buff))
-			);
+            var msg_id = buffer_read(buff, buffer_u8);
 
             switch (msg_id) {
 
@@ -87,6 +71,25 @@ switch (async_load[? "type"]) {
                         if (sw_c != sender) network_send_packet(sw_c, swb, buffer_tell(swb));
                     }
                     buffer_delete(swb);
+                    break;
+
+                case 45: // a player told us what their avatar looks like: remember it and tell everyone else
+                    var av_body = buffer_read(buff, buffer_u8);
+                    var av_face = buffer_read(buff, buffer_u8);
+                    var av_hair = buffer_read(buff, buffer_u8);
+                    avatars[? sender] = [av_body, av_face, av_hair];
+
+                    var avb = buffer_create(8, buffer_grow, 1);
+                    buffer_write(avb, buffer_u8, 46);
+                    buffer_write(avb, buffer_u16, sender);
+                    buffer_write(avb, buffer_u8, av_body);
+                    buffer_write(avb, buffer_u8, av_face);
+                    buffer_write(avb, buffer_u8, av_hair);
+                    for (var av_i = 0; av_i < ds_list_size(clients); av_i++) {
+                        var av_c = clients[| av_i];
+                        if (av_c != sender) network_send_packet(av_c, avb, buffer_tell(avb));
+                    }
+                    buffer_delete(avb);
                     break;
 
                 case 7: // a player's health changed
@@ -160,6 +163,23 @@ switch (async_load[? "type"]) {
                         hk = ds_map_find_next(healths, hk);
                     }
 
+                    // Send avatar looks of existing players
+                    var ak = ds_map_find_first(avatars);
+                    while (!is_undefined(ak)) {
+                        if (ak != sender) {
+                            var av = avatars[? ak];
+                            var ab2 = buffer_create(8, buffer_grow, 1);
+                            buffer_write(ab2, buffer_u8, 46);
+                            buffer_write(ab2, buffer_u16, ak);
+                            buffer_write(ab2, buffer_u8, av[0]);
+                            buffer_write(ab2, buffer_u8, av[1]);
+                            buffer_write(ab2, buffer_u8, av[2]);
+                            network_send_packet(sender, ab2, buffer_tell(ab2));
+                            buffer_delete(ab2);
+                        }
+                        ak = ds_map_find_next(avatars, ak);
+                    }
+
                     // Send current tree and rock state
                     server_send_resource_state(sender);
 				    server_send_base_state(sender);   // BASE: what's already placed
@@ -200,11 +220,7 @@ switch (async_load[? "type"]) {
                 case 16: // a player says they hit another player
                     var atk_victim = buffer_read(buff, buffer_u16);
                     var atk_tool = buffer_read(buff, buffer_u8);
-					var atk_levels = [0,0,0,0]
-					if(ds_map_exists(player_upgrades,sender)){
-						atk_levels = player_upgrades[? sender];
-					}
-                    var atk_dmg = upgrade_power(atk_tool, "player", atk_levels);
+                    var atk_dmg = tool_power(atk_tool, "player");
 
                     var pos_a = positions[? sender];
                     var pos_v = positions[? atk_victim];
@@ -228,13 +244,10 @@ switch (async_load[? "type"]) {
 				    var hr_tool = buffer_read(buff, buffer_u8);
 				    var hr_res = resources[? hr_id];
 				    var hr_pos = positions[? sender];
-					var hr_levels = [0,0,0,0];
-					if(ds_map_exists(player_upgrades,sender)){
-						hr_levels = player_upgrades[? sender];
-					}
+
 				    if (!is_undefined(hr_res) && !is_undefined(hr_pos)) {
 				        var hr_def = global.resource_db[$ hr_res.type];
-				        var hr_power = upgrade_power(hr_tool,hr_res.type,hr_levels);   // 0 if this tool can't harm it
+				        var hr_power = tool_power(hr_tool, hr_res.type);   // 0 if this tool can't harm it
 				        if (hr_power > 0 && point_distance(hr_pos[0], hr_pos[1], hr_res.x, hr_res.y) <= 260) {
 				            hr_res.hp -= hr_power;
 				            var hr_b = buffer_create(16, buffer_grow, 1); 
@@ -267,40 +280,25 @@ switch (async_load[? "type"]) {
 				    break;
 				
 				case 38: // a player hit an enemy
-					// Packet 38 needs 13 bytes after its ID:
-					// u32 enemy ID + u8 tool + f32 X + f32 Y
-					var bytes_remaining = size - buffer_tell(buff);
-
-					if (bytes_remaining < 13) {
-
-						show_debug_message(
-						"ERROR: Incomplete enemy damage packet! " +
-							"Expected 13 bytes, received " +
-							string(bytes_remaining)
-						);
-
-						// Discard the remainder of this packet
-						buffer_seek(buff, buffer_seek_start, size);
-						break;
-					}
-
-					var eh_id = buffer_read(buff, buffer_u32);
-					var eh_tool = buffer_read(buff, buffer_u8);
-
-					var eh_x = buffer_read(buff, buffer_f32);
-					var eh_y = buffer_read(buff, buffer_f32);
+				    var eh_id = buffer_read(buff, buffer_u32);
+				    var eh_tool = buffer_read(buff, buffer_u8);
+					
+				    var eh_x = buffer_read(buff, buffer_f32);
+				    var eh_y = buffer_read(buff, buffer_f32);
 
 				    var eh_enemy = world_enemies[? eh_id];
 				    var eh_pos = positions[? sender];
-					var eh_levels = [0,0,0,0];
-					if(ds_map_exists(player_upgrades,sender)){
-						eh_levels = player_upgrades[? sender];
-					}
-				    if (!is_undefined(eh_enemy) && !is_undefined(eh_pos)) {
-				        var eh_power = upgrade_power(eh_tool,"enemy",eh_levels);
 
-				        if (eh_power > 0 && eh_enemy.hp > 0 &&
-				            point_distance(eh_pos[0], eh_pos[1], eh_x, eh_y) <= 260) {
+				    if (!is_undefined(eh_enemy) && !is_undefined(eh_pos)) {
+				        var eh_power = tool_power(eh_tool, "enemy");
+
+				       if (eh_power > 0 && eh_enemy.hp > 0 &&
+						    point_distance(
+						        eh_pos[0],
+						        eh_pos[1],
+						        eh_enemy.x,
+						        eh_enemy.y
+						    ) <= 260) {
 
 				            eh_enemy.hp -= eh_power;
 
@@ -357,8 +355,11 @@ switch (async_load[? "type"]) {
 						if ((base_mask & 2) != 0) placed_count++;
 						if ((base_mask & 4) != 0) placed_count++;
 
-						max_enemies = 100 + (placed_count * 25);
-						enemy_spawn_interval = (15 - (placed_count * 3)) * room_speed;
+						var spawn_intervals = [5, 3, 2, 1];       // seconds between spawns
+						var spawn_caps      = [150, 175, 200, 250]; // max enemies alive
+
+						max_enemies = spawn_caps[placed_count];
+						enemy_spawn_interval = spawn_intervals[placed_count] * room_speed;
 
 						server_send_base_state();
 					} else {
@@ -507,42 +508,6 @@ switch (async_load[? "type"]) {
 				        server_send_base_task(rw_id);                                          // the slot empties for everyone
 				    }
 				    break;
-				
-				case 70:
-				{
-					//Player purchased a tool upgrade
-					var upgrade_id = buffer_read(buff, buffer_u8);
-					var requested_level = buffer_read(buff, buffer_u8);
-
-					if (ds_map_exists(player_upgrades, sender)) {
-
-						var levels = player_upgrades[? sender];
-
-						if (upgrade_id >= 0 &&
-							upgrade_id < array_length(levels)) {
-
-							var old_level = levels[upgrade_id];
-
-							// Only accept one level at a time
-							if (requested_level == old_level + 1 &&
-								requested_level <= 5) {
-
-								levels[upgrade_id] = requested_level;
-
-								player_upgrades[? sender] = levels;
-
-								show_debug_message(
-									"Server recorded tool upgrade: " +
-									string(upgrade_id) +
-									" level " +
-									string(requested_level)
-								);
-							}
-						}
-					}
-				}
-				break;
-
 
 				default: // unknown message: skip the rest of this packet
                     buffer_seek(buff, buffer_seek_start, size);

@@ -1,5 +1,16 @@
 image_blend = (hurt_timer > 0) ? c_red : c_white;
-draw_self();
+
+// obj_remote_player has no sprite, so draw_self() drew nothing.
+// Draw the same three avatar layers obj_player draws, using this player's choices.
+if (view_current != 1) {
+    draw_sprite_ext(spr_avatarBody, avatar_body, x, y,
+        image_xscale, image_yscale, image_angle, image_blend, image_alpha);
+    draw_sprite_ext(spr_avatarFace, avatar_face, x, y,
+        image_xscale, image_yscale, image_angle, image_blend, image_alpha);
+    draw_sprite_ext(spr_avatarHair, avatar_hair, x, y,
+        image_xscale, image_yscale, image_angle, image_blend, image_alpha);
+}
+
 image_blend = c_white;
 
 if (view_current == 0) {
