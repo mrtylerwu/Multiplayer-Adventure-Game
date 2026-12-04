@@ -1086,7 +1086,7 @@ function server_process_revivals() {
 
             // One helper = 1/sec
             // Every additional helper = +0.5/sec
-            var speeds = 10 + (helpers - 1) * 0.5;
+            var speeds = 1 + (helpers - 1) * 0.5;
 
 			vst.revive_progress += speeds * dt;
 			//vst.revive_progress = min(vst.revive_progress, 20);
