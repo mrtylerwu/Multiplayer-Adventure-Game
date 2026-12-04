@@ -24,7 +24,7 @@ if (view_current == 1) {
 draw_self();
 //if (view_current == 1) { draw_self(); exit; }
 
-if (near) {
+if (near && !obj_player.is_down) {
     var pulse = 0.25 + 0.15 * sin(current_time / 200 + glow_t);
     var cx = (bbox_left + bbox_right) / 2;
     var cy = (bbox_top + bbox_bottom) / 2;

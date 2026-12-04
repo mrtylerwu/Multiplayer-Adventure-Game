@@ -1,5 +1,7 @@
 image_blend = (hurt_timer > 0) ? c_red : c_white;
+image_alpha = (instance_exists(obj_client) && ds_map_exists(obj_client.corpses, net_pid)) ? 0.45 : 1;
 draw_self();
+image_alpha = 1;
 image_blend = c_white;
 
 if (view_current == 0) {

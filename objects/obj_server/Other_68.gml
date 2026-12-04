@@ -13,6 +13,8 @@ switch (async_load[? "type"]) {
         ds_map_delete(positions, async_load[? "socket"]);
         ds_map_delete(healths, async_load[? "socket"]);
         server_broadcast_lobby();
+		var dc_s = pstats[? async_load[? "socket"]];
+        if (!is_undefined(dc_s) && dc_s.down) server_send_marker(async_load[? "socket"], false, 0, 0);
 		ds_map_delete(pstats, async_load[? "socket"]);
         server_send_lock_state();
         break;
@@ -133,6 +135,7 @@ switch (async_load[? "type"]) {
                     // trees and rocks that are already damaged or cut down
                     server_send_resource_state(sender);
 				    server_send_base_state(sender);   // BASE: what's already placed
+					server_send_markers(sender);          // imprints that already exist
                     break;
 
                 case 13: // a player wants to pick up an item
@@ -423,18 +426,23 @@ switch (async_load[? "type"]) {
 				    server_send_lock_state();                              // and everyone who is locked in
 				    break;
 
-				case 41: // STATS: a player went down (0 health) or came back
+				case 41: // STATS: a player went down (0 health) or came back. it comes with where they fell
 				    var dn_state = buffer_read(buff, buffer_u8);
+				    var dn_x = buffer_read(buff, buffer_f32);
+				    var dn_y = buffer_read(buff, buffer_f32);
 				    var dn_st = server_stats(sender);
 				    if (dn_state == 1 && !dn_st.down) {
 				        dn_st.down = true;
 				        dn_st.deaths++;
+				        dn_st.mx = dn_x;
+				        dn_st.my = dn_y;
+				        server_send_marker(sender, true, dn_x, dn_y);          // everyone sees the imprint
 				    } else if (dn_state == 0 && dn_st.down) {
 				        dn_st.down = false;
 				        dn_st.revived++;
-				        // a ghost that locked in from far away and then came back is no longer in the zone
-				        var dn_pos = positions[? sender];
-				        if (dn_st.locked && (is_undefined(dn_pos) || point_distance(dn_pos[0], dn_pos[1], extract_x, extract_y) > EXTRACT_RADIUS + 40)) {
+				        server_send_marker(sender, false, 0, 0);               // the imprint goes away
+				        if (dn_st.locked) {
+				            // reviving cancels a ghost's lock-in: they're sent back to where they fell
 				            dn_st.locked = false;
 				            dn_st.has_totem = false;
 				            var dn_b = buffer_create(4, buffer_grow, 1);

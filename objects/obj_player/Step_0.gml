@@ -30,7 +30,7 @@ if (in_water) current_speed = sprinting ? water_run_speed : water_walk_speed;
 
 current_speed *= speed_mult;          // walking, sprinting and wading all get the speed boost
 
-if (sprinting) staminaBar -= stamina_drain * drain_mult;
+if (sprinting && !is_down) staminaBar -= stamina_drain * drain_mult;
 else if (moving) staminaBar += stamina_regen_moving * recover_mult;
 else staminaBar += stamina_regen_idle * recover_mult;
 staminaBar = clamp(staminaBar, 0, stamina_max);
@@ -167,13 +167,23 @@ if (keyboard_check_pressed(vk_f10)) {
 
 depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand behind a tree
 
-// ---- down state: tell the server when you go down, or come back ----
+// ---- down state: leave an imprint when you fall, and return to it when you're revived ----
 var now_down = (hp <= 0);
 if (now_down != is_down) {
     is_down = now_down;
-    var dnb = buffer_create(4, buffer_grow, 1);
+    if (is_down) {
+        death_x = x;                    // the imprint stays where you fell
+        death_y = y;
+    } else {
+        x = death_x;                    // revived: back to the imprint, and carry on from there
+        y = death_y;
+        global.locked_in = false;       // a ghost's lock-in is cancelled
+    }
+    var dnb = buffer_create(12, buffer_grow, 1);
     buffer_write(dnb, buffer_u8, 41);
     buffer_write(dnb, buffer_u8, is_down ? 1 : 0);
+    buffer_write(dnb, buffer_f32, death_x);
+    buffer_write(dnb, buffer_f32, death_y);
     net_send_to_server(dnb);
     buffer_delete(dnb);
 }

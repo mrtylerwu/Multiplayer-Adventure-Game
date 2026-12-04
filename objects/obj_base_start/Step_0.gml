@@ -1,7 +1,7 @@
 event_inherited();
 if (global.ui_mode != 2 && global.base_msg_timer > 0) global.base_msg_timer--;
 
-if (!global.base_gui_open) {
+if (!global.base_gui_open && instance_exists(obj_player) && !obj_player.is_down) {
     // click the base while standing close to open the screen
     if (near_me && hover_me && !global.inv_open && !global.click_used && mouse_check_button_pressed(mb_left)) {
         global.base_gui_open = true;

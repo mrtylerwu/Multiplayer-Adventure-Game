@@ -1,5 +1,10 @@
 if (sprite_index == -1) exit;
 
+// Ghosts cannot keep a structure GUI open
+if (instance_exists(obj_player) && obj_player.is_down && global.base_gui_open) {
+    base_close_gui();
+}
+
 // found when you, or any teammate you can see, get close (same as the extraction zone)
 if (hidden_until_found && !special_found) {
     var found = false;
@@ -38,31 +43,46 @@ if (instance_exists(obj_player)) {
 fade_alpha = lerp(fade_alpha, fade_target, 0.2);
 
 // ---- the task screen (the nine bases) ----
-if (has_task) {
-    if (global.task_bid == base_id && global.base_msg_timer > 0) global.base_msg_timer--;
+if (has_task && instance_exists(obj_player)) {
 
-    if (!global.base_gui_open) {
-        // click the base while standing close to open its screen
-        if (near_me && hover_me && !global.inv_open && !global.click_used && mouse_check_button_pressed(mb_left)) {
-            task_open(id);
-            global.click_used = true;
-        }
-    } else if (global.task_bid == base_id) {
-        // this base's screen is the one that's open
-        var mx = device_mouse_x_to_gui(0);
-        var my = device_mouse_y_to_gui(0);
-        var clicked = mouse_check_button_pressed(mb_left);
-        if (clicked) global.click_used = true;      // clicks on the screen must never swing a tool
-
-        if (keyboard_check_pressed(vk_escape)) {
+    // Ghosts cannot interact with structures
+    if (obj_player.is_down) {
+        if (global.base_gui_open && global.task_bid == base_id) {
             base_close_gui();
-        } else if (clicked) {
-            var x_left = global.asm_x + global.asm_w - 38;
-            var x_top = global.asm_y + 10;
-            if (point_in_rectangle(mx, my, x_left, x_top, x_left + 28, x_top + 28)) {
-                base_close_gui();                                    // the X
-            } else if (point_in_rectangle(mx, my, task_btn_x(), task_btn_y(), task_btn_x() + TASK_BTN_W, task_btn_y() + TASK_BTN_H)) {
-                task_lock_in();                                      // the DEPOSIT button
+        }
+    }
+    else {
+        if (global.task_bid == base_id && global.base_msg_timer > 0) {
+            global.base_msg_timer--;
+        }
+
+        if (!global.base_gui_open && instance_exists(obj_player) && !obj_player.is_down) {
+            // Click the base while standing close to open its screen
+            if (near_me && hover_me && !global.inv_open && !global.click_used && mouse_check_button_pressed(mb_left) && !obj_player.is_down) {
+                task_open(id);
+                global.click_used = true;
+            }
+        }
+        else if (global.task_bid == base_id) {
+            var mx = device_mouse_x_to_gui(0);
+            var my = device_mouse_y_to_gui(0);
+            var clicked = mouse_check_button_pressed(mb_left);
+
+            if (clicked) global.click_used = true;
+
+            if (keyboard_check_pressed(vk_escape)) {
+                base_close_gui();
+            }
+            else if (clicked) {
+                var x_left = global.asm_x + global.asm_w - 38;
+                var x_top = global.asm_y + 10;
+
+                if (point_in_rectangle(mx, my, x_left, x_top, x_left + 28, x_top + 28)) {
+                    base_close_gui();
+                }
+                else if (point_in_rectangle(mx, my, task_btn_x(), task_btn_y(), task_btn_x() + TASK_BTN_W, task_btn_y() + TASK_BTN_H)) {
+                    task_lock_in();
+                }
             }
         }
     }

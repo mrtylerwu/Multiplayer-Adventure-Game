@@ -12,3 +12,4 @@ connected = -1;
 last_msg = "none";
 async_count = 0;
 last_type = -1;
+corpses = ds_map_create();    // player id -> their imprint in this game

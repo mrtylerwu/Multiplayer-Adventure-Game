@@ -11,7 +11,7 @@ if (instance_exists(obj_player) && !global.inv_open && !global.base_gui_open) {
 }
 
 // pickup: only when you click it, while it's close
-if (near && hovered && net_id != -1 && mouse_check_button_pressed(mb_left)) {
+if (near && hovered && net_id != -1 && mouse_check_button_pressed(mb_left) && !obj_player.is_down) {
     global.click_used = true;          // so the same click doesn't also swing a tool
     if (inventory_has_room(item_id, amount)) {
         var b = buffer_create(8, buffer_grow, 1);

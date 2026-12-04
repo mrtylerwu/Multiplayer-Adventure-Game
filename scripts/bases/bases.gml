@@ -945,7 +945,7 @@ function server_end_game() {
 
 // can this item be used from the inventory (right click)?
 function item_is_usable(_item) {
-    return (_item == "medkit");
+    return (_item == "medkit" || _item == "apple" || _item == "berry");
 }
 
 // a short message under the inventory (health already full, and so on)
@@ -970,5 +970,60 @@ function item_use(_slot) {
         inv_say("Health restored!");
         return true;
     }
+	if (s.item == "apple" || s.item == "berry") {
+	    if (!instance_exists(obj_player)) return false;
+	    if (obj_player.hp <= 0) { inv_say("You can't use that while down."); return false; }
+	    if (obj_player.hp >= obj_player.hp_max) { inv_say("Your health is already full."); return false; }
+
+	    var heal_amount = 0;
+
+	    if (s.item == "apple") heal_amount = 10;
+	    if (s.item == "berry") heal_amount = 5;
+
+	    obj_player.hp = min(obj_player.hp + heal_amount, obj_player.hp_max);
+
+	    s.count -= 1;
+	    if (s.count <= 0) global.inv_slots[_slot] = -1;
+
+	    inv_say("You restored " + string(heal_amount) + " health!");
+	    return true;
+	}
     return false;
+}
+
+// message 44: a downed player's imprint appears (_on = true) or goes away (_on = false)
+function server_write_marker(_b, _pid, _on, _x, _y) {
+    var nm = obj_server.names[? _pid];
+    if (is_undefined(nm)) nm = "";
+    buffer_write(_b, buffer_u8, 44);
+    buffer_write(_b, buffer_u16, _pid);
+    buffer_write(_b, buffer_u8, _on ? 1 : 0);
+    buffer_write(_b, buffer_f32, _x);
+    buffer_write(_b, buffer_f32, _y);
+    buffer_write(_b, buffer_string, nm);
+}
+
+// tells everyone
+function server_send_marker(_pid, _on, _x, _y) {
+    var b = buffer_create(32, buffer_grow, 1);
+    server_write_marker(b, _pid, _on, _x, _y);
+    server_broadcast(b);
+    buffer_delete(b);
+}
+
+// tells a newcomer about every imprint that already exists
+function server_send_markers(_socket) {
+    with (obj_server) {
+        var k = ds_map_find_first(pstats);
+        while (!is_undefined(k)) {
+            var st = pstats[? k];
+            if (st.down && variable_struct_exists(st, "mx")) {
+                var b = buffer_create(32, buffer_grow, 1);
+                server_write_marker(b, k, true, st.mx, st.my);
+                network_send_packet(_socket, b, buffer_tell(b));
+                buffer_delete(b);
+            }
+            k = ds_map_find_next(pstats, k);
+        }
+    }
 }

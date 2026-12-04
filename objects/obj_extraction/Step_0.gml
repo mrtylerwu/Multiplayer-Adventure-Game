@@ -20,5 +20,14 @@ if (instance_exists(obj_player)) {
         }
     }
     // a ghost can lock in from anywhere
-    if (obj_player.is_down && keyboard_check_pressed(vk_space)) extract_toggle(true);
+    if (obj_player.is_down
+		&& !global.inv_open
+		&& !global.base_gui_open
+		&& !global.click_used
+		&& mouse_check_button_pressed(mb_left)
+		&& point_distance(mouse_x, mouse_y, x, y) <= EXTRACT_RADIUS) {
+
+		    global.click_used = true;
+		    extract_toggle(true);
+		}
 }

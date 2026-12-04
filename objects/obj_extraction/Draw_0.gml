@@ -23,7 +23,7 @@ var label = "EXTRACTION   locked in " + string(array_length(global.lock_ids)) + 
 var inside = instance_exists(obj_player) && (point_distance(obj_player.x, obj_player.y, x, y) <= EXTRACT_RADIUS);
 var label2 = "Everyone has to lock in here";
 if (global.locked_in) label2 = "You are locked in. Click the zone to cancel.";
-else if (instance_exists(obj_player) && obj_player.is_down) label2 = "Press Space to lock in as a ghost";
+else if (instance_exists(obj_player) && obj_player.is_down) label2 = "Click to lock in as a ghost";
 else if (inside) label2 = "Click the zone to lock in";
 
 draw_set_halign(fa_center);

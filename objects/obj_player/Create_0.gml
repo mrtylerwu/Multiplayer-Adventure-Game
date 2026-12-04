@@ -48,3 +48,5 @@ regen_clock = 0;
 
 // extraction
 is_down = false;                  // at 0 health you are a ghost
+death_x = 0;       // where the imprint is
+death_y = 0;

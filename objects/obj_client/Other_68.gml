@@ -281,6 +281,24 @@ switch (async_load[? "type"]) {
 				    global.results = { players: rs_players, pieces_got: rs_got, assembled: rs_assembled, retrieved: rs_retrieved };
 				    room_goto(rm_win);
 				    break;
+					
+				case 44: // GHOST: a player's imprint appears or goes away
+				    var mk_pid = buffer_read(buff, buffer_u16);
+				    var mk_on = buffer_read(buff, buffer_u8);
+				    var mk_x = buffer_read(buff, buffer_f32);
+				    var mk_y = buffer_read(buff, buffer_f32);
+				    var mk_name = buffer_read(buff, buffer_string);
+
+				    var mk_old = corpses[? mk_pid];
+				    if (!is_undefined(mk_old) && instance_exists(mk_old)) with (mk_old) instance_destroy();
+				    ds_map_delete(corpses, mk_pid);
+
+				    if (mk_on == 1 && room == rm_game) {
+				        var mk_inst = instance_create_layer(mk_x, mk_y, "Instances", obj_corpse);
+				        mk_inst.label = mk_name;
+				        corpses[? mk_pid] = mk_inst;
+				    }
+				    break;
             }
         }
         break;
