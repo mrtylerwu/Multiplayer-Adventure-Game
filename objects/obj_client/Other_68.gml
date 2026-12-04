@@ -40,6 +40,12 @@ switch (async_load[? "type"]) {
                             pl_inst.hp = ph[0];
                             pl_inst.hp_max = ph[1];
                         }
+                        var pav = pending_avatar[? pid];
+                        if (!is_undefined(pav)) {
+                            pl_inst.avatar_body = pav[0];
+                            pl_inst.avatar_face = pav[1];
+                            pl_inst.avatar_hair = pav[2];
+                        }
                     }
                     pl_inst.target_x = px;
                     pl_inst.target_y = py;
@@ -74,6 +80,20 @@ switch (async_load[? "type"]) {
                         sw.tool = stool;
                         sw.aim = saim;
                         sw.sweep = ssweep;
+                    }
+                    break;
+
+                case 46: // another player's avatar look
+                    var apid = buffer_read(buff, buffer_u16);
+                    var a_body = buffer_read(buff, buffer_u8);
+                    var a_face = buffer_read(buff, buffer_u8);
+                    var a_hair = buffer_read(buff, buffer_u8);
+                    pending_avatar[? apid] = [a_body, a_face, a_hair];   // kept so it survives room changes
+                    var ainst = remote_players[? apid];
+                    if (!is_undefined(ainst) && instance_exists(ainst)) {
+                        ainst.avatar_body = a_body;
+                        ainst.avatar_face = a_face;
+                        ainst.avatar_hair = a_hair;
                     }
                     break;
 

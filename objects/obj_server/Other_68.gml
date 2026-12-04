@@ -13,6 +13,7 @@ switch (async_load[? "type"]) {
         ds_map_delete(names, async_load[? "socket"]);
         ds_map_delete(positions, async_load[? "socket"]);
         ds_map_delete(healths, async_load[? "socket"]);
+        ds_map_delete(avatars, async_load[? "socket"]);
         server_broadcast_lobby();
         break;
 
@@ -70,6 +71,25 @@ switch (async_load[? "type"]) {
                         if (sw_c != sender) network_send_packet(sw_c, swb, buffer_tell(swb));
                     }
                     buffer_delete(swb);
+                    break;
+
+                case 45: // a player told us what their avatar looks like: remember it and tell everyone else
+                    var av_body = buffer_read(buff, buffer_u8);
+                    var av_face = buffer_read(buff, buffer_u8);
+                    var av_hair = buffer_read(buff, buffer_u8);
+                    avatars[? sender] = [av_body, av_face, av_hair];
+
+                    var avb = buffer_create(8, buffer_grow, 1);
+                    buffer_write(avb, buffer_u8, 46);
+                    buffer_write(avb, buffer_u16, sender);
+                    buffer_write(avb, buffer_u8, av_body);
+                    buffer_write(avb, buffer_u8, av_face);
+                    buffer_write(avb, buffer_u8, av_hair);
+                    for (var av_i = 0; av_i < ds_list_size(clients); av_i++) {
+                        var av_c = clients[| av_i];
+                        if (av_c != sender) network_send_packet(av_c, avb, buffer_tell(avb));
+                    }
+                    buffer_delete(avb);
                     break;
 
                 case 7: // a player's health changed
@@ -141,6 +161,23 @@ switch (async_load[? "type"]) {
                             buffer_delete(hb2);
                         }
                         hk = ds_map_find_next(healths, hk);
+                    }
+
+                    // Send avatar looks of existing players
+                    var ak = ds_map_find_first(avatars);
+                    while (!is_undefined(ak)) {
+                        if (ak != sender) {
+                            var av = avatars[? ak];
+                            var ab2 = buffer_create(8, buffer_grow, 1);
+                            buffer_write(ab2, buffer_u8, 46);
+                            buffer_write(ab2, buffer_u16, ak);
+                            buffer_write(ab2, buffer_u8, av[0]);
+                            buffer_write(ab2, buffer_u8, av[1]);
+                            buffer_write(ab2, buffer_u8, av[2]);
+                            network_send_packet(sender, ab2, buffer_tell(ab2));
+                            buffer_delete(ab2);
+                        }
+                        ak = ds_map_find_next(avatars, ak);
                     }
 
                     // Send current tree and rock state

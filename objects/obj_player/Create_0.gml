@@ -7,6 +7,7 @@ can_move = true;
 //staminaBar = 100;
 
 sent_start = false;
+sent_avatar = false;   // avatar look is sent to the server once on the first frame
 
 // water
 in_water = false;
