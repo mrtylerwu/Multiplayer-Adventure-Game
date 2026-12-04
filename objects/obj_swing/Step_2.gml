@@ -16,18 +16,25 @@ if (!started) {
     is_mine = (owner.object_index == obj_player);
 
     // Default upgrade level
-    var upgrade_level = 0;
+	var upgrade_level = 0;
 
-    // Get local player's upgrades
-    if (is_mine &&
-        variable_global_exists("upgrade_levels")) {
-
-        if (tool >= 0 &&
-            tool < array_length(global.upgrade_levels)) {
-
-            upgrade_level = global.upgrade_levels[tool];
-        }
-    }
+	if (is_mine)
+	{
+	    // Use our own upgrades
+	    if (variable_global_exists("upgrade_levels"))
+	    {
+	        if (tool >= 0 &&
+	            tool < array_length(global.upgrade_levels))
+	        {
+	            upgrade_level = global.upgrade_levels[tool];
+	        }
+	    }
+	}
+	else
+	{
+	    // Use the other player's synchronized upgrades
+	    upgrade_level = remote_upgrade_level;
+	}
 
     upgrade_level = clamp(upgrade_level, 0, 5);
 
