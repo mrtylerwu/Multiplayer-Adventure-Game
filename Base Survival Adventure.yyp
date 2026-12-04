@@ -52,6 +52,7 @@
     {"id":{"name":"Obj_corruptGungler","path":"objects/Obj_corruptGungler/Obj_corruptGungler.yy",},},
     {"id":{"name":"Obj_corruptMastiff","path":"objects/Obj_corruptMastiff/Obj_corruptMastiff.yy",},},
     {"id":{"name":"obj_extraction","path":"objects/obj_extraction/obj_extraction.yy",},},
+    {"id":{"name":"obj_fish","path":"objects/obj_fish/obj_fish.yy",},},
     {"id":{"name":"obj_fishing_rod","path":"objects/obj_fishing_rod/obj_fishing_rod.yy",},},
     {"id":{"name":"obj_hud","path":"objects/obj_hud/obj_hud.yy",},},
     {"id":{"name":"obj_inventory","path":"objects/obj_inventory/obj_inventory.yy",},},

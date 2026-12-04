@@ -956,7 +956,7 @@ function server_end_game() {
 
 // can this item be used from the inventory (right click)?
 function item_is_usable(_item) {
-    return (_item == "medkit" || _item == "apple" || _item == "berry");
+    return (_item == "medkit" || _item == "apple" || _item == "berry" || _item == "fish");
 }
 
 // a short message under the inventory (health already full, and so on)
@@ -981,14 +981,14 @@ function item_use(_slot) {
         inv_say("Health restored!");
         return true;
     }
-	if (s.item == "apple" || s.item == "berry") {
+	if (s.item == "apple" || s.item == "berry" || s.item == "fish") {
 	    if (!instance_exists(obj_player)) return false;
 	    if (obj_player.hp <= 0) { inv_say("You can't use that while down."); return false; }
 	    if (obj_player.hp >= obj_player.hp_max) { inv_say("Your health is already full."); return false; }
 
 	    var heal_amount = 0;
 
-	    if (s.item == "apple") heal_amount = 10;
+	    if (s.item == "apple" || s.item == "fish") heal_amount = 10;
 	    if (s.item == "berry") heal_amount = 5;
 
 	    obj_player.hp = min(obj_player.hp + heal_amount, obj_player.hp_max);

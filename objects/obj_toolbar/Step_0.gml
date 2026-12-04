@@ -1,4 +1,12 @@
 // Step
+// Countdown for fishing messages
+if (instance_exists(obj_client))
+{
+    if (obj_client.fishing_message_timer > 0)
+    {
+        obj_client.fishing_message_timer--;
+    }
+}
 update_layout();
 var n = array_length(global.tool_list);
 

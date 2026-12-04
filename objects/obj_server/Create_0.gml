@@ -92,3 +92,16 @@ pstats = ds_map_create();
 revive_range = 300;
 revive_required = 20;
 revive_sync_clock = 0;
+
+// =====================================
+// SERVER FISHING SYSTEM
+// =====================================
+
+// Socket -> active fishing cast
+fishing_casts = ds_map_create();
+
+// 90 game steps before the result
+fishing_wait_frames = 90;
+
+// Maximum casting distance
+fishing_max_range = 220;

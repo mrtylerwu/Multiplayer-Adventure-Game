@@ -31,6 +31,13 @@ switch (async_load[? "type"]) {
             ds_map_delete(pstats, dc_socket);
         }
         server_send_lock_state();
+		// Cancel any fishing cast for a disconnected player
+		var fish_disconnect_socket = async_load[? "socket"];
+
+		if (ds_map_exists(fishing_casts, fish_disconnect_socket))
+		{
+		    ds_map_delete(fishing_casts, fish_disconnect_socket);
+		}
         break;
 
     case network_type_data:
@@ -637,6 +644,111 @@ switch (async_load[? "type"]) {
 				case 42: // STATS: a player helped revive someone
 				    server_stats(sender).revives++;
 				    break;
+				
+				// =====================================
+				// PACKET 80 - FISHING CAST REQUEST
+				// =====================================
+
+				case 80:
+				{
+				    // Coordinates are two f32 values = 8 bytes
+				    if (size - buffer_tell(buff) < 8)
+				    {
+				        buffer_seek(buff, buffer_seek_start, size);
+				        break;
+				    }
+
+				    var fish_x = buffer_read(buff, buffer_f32);
+				    var fish_y = buffer_read(buff, buffer_f32);
+
+				    var fish_pos = positions[? sender];
+
+				    var fish_valid = (
+				        room == rm_game &&
+				        !game_won &&
+				        !game_lost &&
+				        !is_undefined(fish_pos) &&
+				        !ds_map_exists(fishing_casts, sender)
+				    );
+
+				    if (fish_valid)
+				    {
+				        fish_valid = (
+				            fish_x >= 0 &&
+				            fish_y >= 0 &&
+				            fish_x < room_width &&
+				            fish_y < room_height
+				        );
+				    }
+
+				    if (fish_valid)
+				    {
+				        fish_valid = (
+				            point_distance(
+				                fish_pos[0],
+				                fish_pos[1],
+				                fish_x,
+				                fish_y
+				            ) <= fishing_max_range
+				        );
+				    }
+
+				    if (fish_valid)
+				    {
+				        // The target must be water
+				        fish_valid = !world_land_at_px(fish_x, fish_y);
+				    }
+
+				    if (fish_valid)
+				    {
+				        // Read the server's fishing rod upgrade level
+				        var fish_level = 0;
+
+				        if (ds_map_exists(player_upgrades, sender))
+				        {
+				            var fish_levels = player_upgrades[? sender];
+
+				            if (array_length(fish_levels) > 3)
+				            {
+				                fish_level = clamp(fish_levels[3], 0, 5);
+				            }
+				        }
+
+				        // Save the active cast
+				        fishing_casts[? sender] = {
+				            x: fish_x,
+				            y: fish_y,
+				            frames: fishing_wait_frames,
+				            level: fish_level
+				        };
+
+				        // Packet 82 confirms the cast was accepted
+				        var ack = buffer_create(16, buffer_grow, 1);
+
+				        buffer_write(ack, buffer_u8, 82);
+				        buffer_write(ack, buffer_f32, fish_x);
+				        buffer_write(ack, buffer_f32, fish_y);
+
+				        network_send_packet(sender, ack, buffer_tell(ack));
+				        buffer_delete(ack);
+				    }
+				    else
+				    {
+				        // Packet 81 with status 0 = rejected cast
+				        var reject = buffer_create(8, buffer_grow, 1);
+
+				        buffer_write(reject, buffer_u8, 81);
+				        buffer_write(reject, buffer_u8, 0);
+
+				        network_send_packet(
+				            sender, reject, buffer_tell(reject)
+				        );
+
+				        buffer_delete(reject);
+				    }
+				}
+				break;
+
 
 				default: // unknown message: skip the rest of this packet
                     buffer_seek(buff, buffer_seek_start, size);

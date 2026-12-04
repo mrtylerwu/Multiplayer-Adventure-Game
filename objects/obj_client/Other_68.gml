@@ -470,6 +470,94 @@ switch (async_load[? "type"]) {
 				    }
 
 				    break;
+				
+				// =====================================
+				// PACKET 82 - CAST ACCEPTED
+				// =====================================
+
+				case 82:
+				{
+				    var ack_x = buffer_read(buff, buffer_f32);
+				    var ack_y = buffer_read(buff, buffer_f32);
+
+				    fishing_casting = true;
+				    fishing_x = ack_x;
+				    fishing_y = ack_y;
+
+				    fishing_message = "Waiting for a bite...";
+				    fishing_message_timer = room_speed * 3;
+				}
+				break;
+
+
+				// =====================================
+				// PACKET 81 - FISHING RESULT
+				// =====================================
+
+				case 81:
+				{
+				    var fish_result = buffer_read(buff, buffer_u8);
+
+				    // Stop drawing the fishing line
+				    fishing_casting = false;
+
+				    if (fish_result == 0)
+				    {
+				        fishing_message = "Couldn't cast here.";
+				    }
+				    else if (fish_result == 1)
+				    {
+				        fishing_message = "Nothing caught. Try again!";
+				    }
+				    else if (fish_result == 2)
+				    {
+				        // Server tells us which item we caught
+				        var caught_item = buffer_read(
+				            buff,
+				            buffer_string
+				        );
+
+				        if (variable_struct_exists(
+				            global.item_db,
+				            caught_item
+				        ))
+				        {
+				            // Add one item to inventory
+				            var leftover = inventory_add(
+				                caught_item,
+				                1
+				            );
+
+				            // If inventory is full, drop it nearby
+				            if (leftover > 0)
+				            {
+				                drop_item(caught_item, leftover);
+				            }
+
+				            // Show readable item name
+				            fishing_message = "Caught: " +
+				                global.item_db[$ caught_item].name;
+
+				            if (caught_item == "totem")
+				            {
+				                fishing_message =
+				                    "JACKPOT! You fished up the COMPLETE TOTEM!";
+				            }
+				        }
+				        else
+				        {
+				            fishing_message = "Unknown fishing reward!";
+				            show_debug_message(
+				                "Unknown item from fishing: " +
+				                caught_item
+				            );
+				        }
+				    }
+
+				    fishing_message_timer = room_speed * 3;
+				}
+				break;
+
             }
         }
         break;

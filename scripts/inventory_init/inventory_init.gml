@@ -8,6 +8,7 @@ function inventory_init() {
 		vines: { name: "Vines", sprite: spr_vines, obj: obj_vines, max_stack: 20 },
 		apple: { name: "Apple", sprite: spr_apple, obj: obj_apple, max_stack: 20 },
 		berry: { name: "Berry", sprite: spr_berry, obj: obj_berry, max_stack: 20 },
+		fish: {name: "Fish", sprite: spr_fish, obj: obj_fish, max_stack: 20},
 		
     };
     global.inv_cols = 6;
