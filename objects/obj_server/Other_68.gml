@@ -313,8 +313,11 @@ switch (async_load[? "type"]) {
 						if ((base_mask & 2) != 0) placed_count++;
 						if ((base_mask & 4) != 0) placed_count++;
 
-						max_enemies = 100 + (placed_count * 25);
-						enemy_spawn_interval = (15 - (placed_count * 3)) * room_speed;
+						var spawn_intervals = [10, 8, 5, 3];       // seconds between spawns
+						var spawn_caps      = [150, 175, 200, 250]; // max enemies alive
+
+						max_enemies = spawn_caps[placed_count];
+						enemy_spawn_interval = spawn_intervals[placed_count] * room_speed;
 
 						server_send_base_state();
 					} else {

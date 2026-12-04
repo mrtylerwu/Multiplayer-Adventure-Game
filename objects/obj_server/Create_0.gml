@@ -42,3 +42,5 @@ init_log = "server_init_world has NOT run";
 
 // Base objectives
 base_tasks = ds_map_create();
+
+player_upgrades = ds_map_create()
