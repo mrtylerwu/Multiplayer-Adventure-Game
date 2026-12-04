@@ -857,7 +857,18 @@ function stats_report_revive() {
 function server_stats(_socket) {
     var s = obj_server.pstats[? _socket];
     if (is_undefined(s)) {
-        s = { pieces: 0, deaths: 0, revived: 0, revives: 0, locked: false, has_totem: false, down: false };
+        s = {
+    pieces: 0,
+    deaths: 0,
+    revived: 0,
+    revives: 0,
+    locked: false,
+    has_totem: false,
+    down: false,
+    revive_progress: 0,
+    revive_sync_clock: 0,
+    last_helpers: 0
+};
         obj_server.pstats[? _socket] = s;
     }
     return s;
@@ -1025,5 +1036,146 @@ function server_send_markers(_socket) {
             }
             k = ds_map_find_next(pstats, k);
         }
+    }
+}
+
+function server_process_revivals() {
+
+    if (obj_server.game_won || obj_server.game_lost) return;
+
+    var dt = delta_time / 1000000;
+
+    for (var i = 0; i < ds_list_size(obj_server.clients); i++) {
+
+        var victim = obj_server.clients[| i];
+        var vst = server_stats(victim);
+
+        if (!vst.down) continue;
+
+        var helpers = 0;
+
+        // Count living players near the corpse
+        for (var j = 0; j < ds_list_size(obj_server.clients); j++) {
+
+            var helper = obj_server.clients[| j];
+
+            if (helper == victim) continue;
+
+            var hst = server_stats(helper);
+
+            if (hst.down || hst.locked) continue;
+
+            var hp_pos = obj_server.positions[? helper];
+
+            if (is_undefined(hp_pos)) continue;
+
+            if (point_distance(
+                hp_pos[0], hp_pos[1],
+                vst.mx, vst.my
+            ) <= obj_server.revive_range) {
+                helpers++;
+            }
+        }
+
+        // Nobody helping: reset the progress
+        if (helpers <= 0) {
+
+            vst.revive_progress = 0;
+
+        } else {
+
+            // One helper = 1/sec
+            // Every additional helper = +0.5/sec
+            var speeds = 10 + (helpers - 1) * 0.5;
+
+			vst.revive_progress += speeds * dt;
+			//vst.revive_progress = min(vst.revive_progress, 20);
+        }
+
+        vst.revive_progress = min(
+            vst.revive_progress,
+            obj_server.revive_required
+        );
+
+        // Synchronize bar updates at approximately 10 Hz per corpse
+        vst.revive_sync_clock += dt;
+
+        if (vst.revive_sync_clock >= 0.1 || helpers != vst.last_helpers) {
+
+            vst.revive_sync_clock = 0;
+            vst.last_helpers = helpers;
+
+            var pb = buffer_create(16, buffer_grow, 1);
+
+            buffer_write(pb, buffer_u8, 47);
+            buffer_write(pb, buffer_u16, victim);
+            buffer_write(pb, buffer_f32, vst.revive_progress);
+            buffer_write(pb, buffer_u8, helpers);
+
+            server_broadcast(pb);
+            buffer_delete(pb);
+        }
+
+        // Finished!
+        if (vst.revive_progress >= obj_server.revive_required) {
+
+            vst.down = false;
+            vst.revived++;
+
+            vst.revive_progress = 0;
+            vst.last_helpers = 0;
+
+            vst.locked = false;
+            vst.has_totem = false;
+
+            // Tell the revived player to restore health
+            var rb = buffer_create(1, buffer_grow, 1);
+
+            buffer_write(rb, buffer_u8, 45);
+
+            network_send_packet(victim, rb, buffer_tell(rb));
+            buffer_delete(rb);
+
+            // Remove corpse for everyone
+            server_send_marker(victim, false, 0, 0);
+
+            // Refresh extraction status
+            server_send_lock_state();
+
+            // Tell everyone about the revival
+            var revb = buffer_create(4, buffer_grow, 1);
+
+            buffer_write(revb, buffer_u8, 46);
+            buffer_write(revb, buffer_u16, victim);
+
+            server_broadcast(revb);
+            buffer_delete(revb);
+        }
+    }
+}
+
+function server_check_all_down() {
+
+    if (obj_server.game_won || obj_server.game_lost) return;
+
+    var total = ds_list_size(obj_server.clients);
+
+    if (total <= 0) return;
+
+    var everyone_down = true;
+
+    for (var i = 0; i < total; i++) {
+
+        var pid = obj_server.clients[| i];
+        var st = server_stats(pid);
+
+        if (!st.down) {
+            everyone_down = false;
+            break;
+        }
+    }
+
+    if (everyone_down) {
+        server_end_game(false);
     }
 }

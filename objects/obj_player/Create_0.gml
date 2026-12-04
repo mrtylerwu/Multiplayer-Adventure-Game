@@ -50,3 +50,36 @@ regen_clock = 0;
 is_down = false;                  // at 0 health you are a ghost
 death_x = 0;       // where the imprint is
 death_y = 0;
+
+// ---- STARTER BASE SPAWN PROTECTION ----
+
+var spawn_clear = true;
+
+// Check whether the player spawned inside the starter base
+if (place_meeting(x, y, obj_base_start)) {
+    spawn_clear = false;
+}
+
+// Search for a nearby safe position
+if (!spawn_clear) {
+    var found_spawn = false;
+
+    for (var radius = 16; radius <= 512 && !found_spawn; radius += 16) {
+        for (var angle = 0; angle < 360; angle += 15) {
+
+            var test_x = x + lengthdir_x(radius, angle);
+            var test_y = y + lengthdir_y(radius, angle);
+
+            if (!place_meeting(test_x, test_y, obj_base_start)
+                && !place_meeting(test_x, test_y, obj_resource)
+                && test_x > 0 && test_x < room_width
+                && test_y > 0 && test_y < room_height) {
+
+                x = test_x;
+                y = test_y;
+                found_spawn = true;
+                break;
+            }
+        }
+    }
+}

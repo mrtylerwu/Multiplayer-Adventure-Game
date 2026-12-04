@@ -169,21 +169,33 @@ depth = -bbox_bottom;   // lower on screen = drawn in front, so you can stand be
 
 // ---- down state: leave an imprint when you fall, and return to it when you're revived ----
 var now_down = (hp <= 0);
+
 if (now_down != is_down) {
+
     is_down = now_down;
+
     if (is_down) {
-        death_x = x;                    // the imprint stays where you fell
+        death_x = x;
         death_y = y;
+
+        // Only the initial down event is reported.
+        // Revival is controlled by the server.
+        var dnb = buffer_create(12, buffer_grow, 1);
+
+        buffer_write(dnb, buffer_u8, 41);
+        buffer_write(dnb, buffer_u8, 1);
+        buffer_write(dnb, buffer_f32, death_x);
+        buffer_write(dnb, buffer_f32, death_y);
+
+        net_send_to_server(dnb);
+        buffer_delete(dnb);
+
     } else {
-        x = death_x;                    // revived: back to the imprint, and carry on from there
+
+        // The server has revived us.
+        x = death_x;
         y = death_y;
-        global.locked_in = false;       // a ghost's lock-in is cancelled
+
+        global.locked_in = false;
     }
-    var dnb = buffer_create(12, buffer_grow, 1);
-    buffer_write(dnb, buffer_u8, 41);
-    buffer_write(dnb, buffer_u8, is_down ? 1 : 0);
-    buffer_write(dnb, buffer_f32, death_x);
-    buffer_write(dnb, buffer_f32, death_y);
-    net_send_to_server(dnb);
-    buffer_delete(dnb);
 }

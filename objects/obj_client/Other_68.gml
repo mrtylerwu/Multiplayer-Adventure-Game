@@ -295,9 +295,44 @@ switch (async_load[? "type"]) {
 
 				    if (mk_on == 1 && room == rm_game) {
 				        var mk_inst = instance_create_layer(mk_x, mk_y, "Instances", obj_corpse);
-				        mk_inst.label = mk_name;
-				        corpses[? mk_pid] = mk_inst;
+						mk_inst.label = mk_name;
+						mk_inst.net_pid = mk_pid;
+						mk_inst.revive_progress = 0;
+						mk_inst.revive_helpers = 0;
+						corpses[? mk_pid] = mk_inst;
 				    }
+				    break;
+					
+				case 45: // Server says you have been revived
+
+				    with (obj_player) {
+				        hp = 50; //25;
+				        last_hp = -1;
+				    }
+
+				    break;
+
+
+				case 46: // Someone was successfully revived
+				    var revived_other = buffer_read(buff, buffer_u16);
+
+				    // The corpse is also removed through packet 44.
+				    // This packet is reserved for revival effects/statistics.
+				    break;
+
+
+				case 47:
+				    var rp_pid = buffer_read(buff, buffer_u16);
+				    var rp_progress = buffer_read(buff, buffer_f32);
+				    var rp_helpers = buffer_read(buff, buffer_u8);
+
+				    var rp_corpse = corpses[? rp_pid];
+
+				    if (!is_undefined(rp_corpse) && instance_exists(rp_corpse)) {
+				        rp_corpse.revive_progress = rp_progress;
+				        rp_corpse.revive_helpers = rp_helpers;
+				    }
+
 				    break;
             }
         }

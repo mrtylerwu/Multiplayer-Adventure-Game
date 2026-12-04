@@ -426,33 +426,23 @@ switch (async_load[? "type"]) {
 				    server_send_lock_state();                              // and everyone who is locked in
 				    break;
 
-				case 41: // STATS: a player went down (0 health) or came back. it comes with where they fell
+				case 41: // A player went down
 				    var dn_state = buffer_read(buff, buffer_u8);
 				    var dn_x = buffer_read(buff, buffer_f32);
 				    var dn_y = buffer_read(buff, buffer_f32);
+
 				    var dn_st = server_stats(sender);
-				    if (dn_state == 1 && !dn_st.down) {
+
+				    // Clients can report going DOWN, but cannot report revival.
+				    if (dn_state == 1 && !dn_st.down && !obj_server.game_won && !obj_server.game_lost) {
+
 				        dn_st.down = true;
 				        dn_st.deaths++;
 				        dn_st.mx = dn_x;
 				        dn_st.my = dn_y;
-				        server_send_marker(sender, true, dn_x, dn_y);          // everyone sees the imprint
-				    } else if (dn_state == 0 && dn_st.down) {
-				        dn_st.down = false;
-				        dn_st.revived++;
-				        server_send_marker(sender, false, 0, 0);               // the imprint goes away
-				        if (dn_st.locked) {
-				            // reviving cancels a ghost's lock-in: they're sent back to where they fell
-				            dn_st.locked = false;
-				            dn_st.has_totem = false;
-				            var dn_b = buffer_create(4, buffer_grow, 1);
-				            buffer_write(dn_b, buffer_u8, 39);
-				            buffer_write(dn_b, buffer_u8, 0);
-				            buffer_write(dn_b, buffer_u8, 0);
-				            network_send_packet(sender, dn_b, buffer_tell(dn_b));
-				            buffer_delete(dn_b);
-				            server_send_lock_state();
-				        }
+				        dn_st.revive_progress = 0;
+
+				        server_send_marker(sender, true, dn_x, dn_y);
 				    }
 				    break;
 

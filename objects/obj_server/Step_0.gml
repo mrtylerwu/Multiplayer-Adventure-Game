@@ -14,3 +14,6 @@ for (var i = 0; i < ds_list_size(clients); i++) {
     if (st.locked) have++;
 }
 if (need > 0 && have == need) server_end_game();
+
+server_check_all_down();
+server_process_revivals();
