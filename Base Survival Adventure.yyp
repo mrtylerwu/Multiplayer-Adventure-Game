@@ -95,14 +95,11 @@
     {"id":{"name":"totem_temp","path":"scripts/totem_temp/totem_temp.yy",},},
     {"id":{"name":"upgrade_power","path":"scripts/upgrade_power/upgrade_power.yy",},},
     {"id":{"name":"world_generation","path":"scripts/world_generation/world_generation.yy",},},
-<<<<<<< HEAD
     {"id":{"name":"anw","path":"sprites/anw/anw.yy",},},
+    {"id":{"name":"spr_apple","path":"sprites/spr_apple/spr_apple.yy",},},
     {"id":{"name":"spr_avatarBody","path":"sprites/spr_avatarBody/spr_avatarBody.yy",},},
     {"id":{"name":"spr_avatarFace","path":"sprites/spr_avatarFace/spr_avatarFace.yy",},},
     {"id":{"name":"spr_avatarHair","path":"sprites/spr_avatarHair/spr_avatarHair.yy",},},
-=======
-    {"id":{"name":"spr_apple","path":"sprites/spr_apple/spr_apple.yy",},},
->>>>>>> origin/Tyler
     {"id":{"name":"spr_axe","path":"sprites/spr_axe/spr_axe.yy",},},
     {"id":{"name":"spr_base_large","path":"sprites/spr_base_large/spr_base_large.yy",},},
     {"id":{"name":"spr_base_medium","path":"sprites/spr_base_medium/spr_base_medium.yy",},},
@@ -119,11 +116,7 @@
     {"id":{"name":"spr_medkit","path":"sprites/spr_medkit/spr_medkit.yy",},},
     {"id":{"name":"spr_ore","path":"sprites/spr_ore/spr_ore.yy",},},
     {"id":{"name":"spr_pickaxe","path":"sprites/spr_pickaxe/spr_pickaxe.yy",},},
-<<<<<<< HEAD
-=======
-    {"id":{"name":"spr_player","path":"sprites/spr_player/spr_player.yy",},},
     {"id":{"name":"spr_respawn_station","path":"sprites/spr_respawn_station/spr_respawn_station.yy",},},
->>>>>>> origin/Tyler
     {"id":{"name":"spr_sand","path":"sprites/spr_sand/spr_sand.yy",},},
     {"id":{"name":"spr_stone","path":"sprites/spr_stone/spr_stone.yy",},},
     {"id":{"name":"spr_sword","path":"sprites/spr_sword/spr_sword.yy",},},

@@ -437,7 +437,7 @@ switch (async_load[? "type"]) {
 				    break;
 
 
-				case 46: // Someone was successfully revived
+				case 75: // Someone was successfully revived
 				    var revived_other = buffer_read(buff, buffer_u16);
 
 				    // The corpse is also removed through packet 44.
