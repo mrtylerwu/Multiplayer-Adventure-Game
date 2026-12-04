@@ -71,6 +71,13 @@ if (room == rm_game) {
 // the game ends when every player has locked in at the extraction zone
 if (game_won) exit;
 
+// downed players and revives run EVERY frame. they used to sit below the extraction
+// throttle, so they only ran every 10th frame and reviving took ~10x longer than intended
+if (room == rm_game) {
+    server_check_all_down();
+    server_process_revivals();
+}
+
 extract_timer++;
 if (extract_timer < 10) exit;       // checks about 6 times a second
 extract_timer = 0;
@@ -84,6 +91,4 @@ for (var i = 0; i < ds_list_size(clients); i++) {
     if (st.locked) have++;
 }
 if (need > 0 && have == need) server_end_game();
-
-server_check_all_down();
-server_process_revivals();
+// (server_check_all_down and server_process_revivals moved above the throttle)

@@ -8,10 +8,11 @@ if (view_current == 1) {
     draw_set_color(c_white);
     exit;
 }
-if (sprite_index == -1) exit;
-
-// the imprint: the player's sprite lying down, dark and see-through
-draw_sprite_ext(sprite_index, 0, x, y, 1, 1, 90, make_colour_rgb(60, 60, 70), 0.7);
+// the imprint: the player's avatar lying down, dark and see-through
+var corpse_col = make_colour_rgb(60, 60, 70);
+draw_sprite_ext(spr_avatarBody, avatar_body, x, y, 1, 1, 90, corpse_col, 0.7);
+draw_sprite_ext(spr_avatarFace, avatar_face, x, y, 1, 1, 90, corpse_col, 0.7);
+draw_sprite_ext(spr_avatarHair, avatar_hair, x, y, 1, 1, 90, corpse_col, 0.7);
 
 draw_set_halign(fa_center);
 draw_set_color(c_black);

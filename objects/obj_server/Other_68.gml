@@ -622,7 +622,7 @@ switch (async_load[? "type"]) {
 				    var dn_st = server_stats(sender);
 
 				    // Clients can report going DOWN, but cannot report revival.
-				    if (dn_state == 1 && !dn_st.down && !obj_server.game_won && !obj_server.game_lost) {
+				    if (dn_state == 1 && !dn_st.down && !game_won && !game_lost) {
 
 				        dn_st.down = true;
 				        dn_st.deaths++;

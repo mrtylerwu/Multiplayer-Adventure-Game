@@ -1145,7 +1145,7 @@ function server_process_revivals() {
             // Tell everyone about the revival
             var revb = buffer_create(4, buffer_grow, 1);
 
-            buffer_write(revb, buffer_u8, 46);
+            buffer_write(revb, buffer_u8, 75);   // was 46, which clients read as "avatar look" (3 extra bytes)
             buffer_write(revb, buffer_u16, victim);
 
             server_broadcast(revb);

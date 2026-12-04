@@ -423,6 +423,18 @@ switch (async_load[? "type"]) {
 						mk_inst.net_pid = mk_pid;
 						mk_inst.revive_progress = 0;
 						mk_inst.revive_helpers = 0;
+						// give the corpse that player's avatar look. other players' looks arrive
+						// via message 46; if we don't have one, it's our own corpse, so use our choices
+						var mk_av = pending_avatar[? mk_pid];
+						if (!is_undefined(mk_av)) {
+						    mk_inst.avatar_body = mk_av[0];
+						    mk_inst.avatar_face = mk_av[1];
+						    mk_inst.avatar_hair = mk_av[2];
+						} else {
+						    mk_inst.avatar_body = variable_global_exists("avatar_color_id") ? global.avatar_color_id : 0;
+						    mk_inst.avatar_face = variable_global_exists("avatar_face_id")  ? global.avatar_face_id  : 0;
+						    mk_inst.avatar_hair = variable_global_exists("avatar_hair_id")  ? global.avatar_hair_id  : 0;
+						}
 						corpses[? mk_pid] = mk_inst;
 				    }
 				    break;
