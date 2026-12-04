@@ -112,6 +112,7 @@
     {"id":{"name":"spr_stone","path":"sprites/spr_stone/spr_stone.yy",},},
     {"id":{"name":"spr_sword","path":"sprites/spr_sword/spr_sword.yy",},},
     {"id":{"name":"spr_title","path":"sprites/spr_title/spr_title.yy",},},
+    {"id":{"name":"spr_tombstone","path":"sprites/spr_tombstone/spr_tombstone.yy",},},
     {"id":{"name":"spr_totem","path":"sprites/spr_totem/spr_totem.yy",},},
     {"id":{"name":"spr_totem1","path":"sprites/spr_totem1/spr_totem1.yy",},},
     {"id":{"name":"spr_totem2","path":"sprites/spr_totem2/spr_totem2.yy",},},
