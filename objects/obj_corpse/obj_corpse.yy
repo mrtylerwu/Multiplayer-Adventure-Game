@@ -30,7 +30,10 @@
   "resourceType":"GMObject",
   "resourceVersion":"2.0",
   "solid":false,
-  "spriteId":null,
+  "spriteId":{
+    "name":"spr_respawn_station",
+    "path":"sprites/spr_respawn_station/spr_respawn_station.yy",
+  },
   "spriteMaskId":null,
   "visible":true,
 }

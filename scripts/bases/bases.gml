@@ -829,7 +829,7 @@ function extract_toggle(_inside) {
         return;
     }
     var b = buffer_create(4, buffer_grow, 1);
-    buffer_write(b, buffer_u8, 38);
+    buffer_write(b, buffer_u8, 74);
     buffer_write(b, buffer_u8, want ? 1 : 0);
     buffer_write(b, buffer_u8, (inv_count("totem") >= 1) ? 1 : 0);    // are you carrying the totem?
     net_send_to_server(b);
