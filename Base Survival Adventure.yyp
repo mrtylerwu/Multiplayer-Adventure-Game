@@ -86,6 +86,7 @@
     {"id":{"name":"inventory_init","path":"scripts/inventory_init/inventory_init.yy",},},
     {"id":{"name":"labels","path":"scripts/labels/labels.yy",},},
     {"id":{"name":"server_broadcast_lobby","path":"scripts/server_broadcast_lobby/server_broadcast_lobby.yy",},},
+    {"id":{"name":"server_update_enemies","path":"scripts/server_update_enemies/server_update_enemies.yy",},},
     {"id":{"name":"totem_temp","path":"scripts/totem_temp/totem_temp.yy",},},
     {"id":{"name":"upgrade_power","path":"scripts/upgrade_power/upgrade_power.yy",},},
     {"id":{"name":"world_generation","path":"scripts/world_generation/world_generation.yy",},},

@@ -175,6 +175,37 @@ switch (async_load[? "type"]) {
                     ds_map_delete(resource_nodes, gone_id);
                     break;
 				
+				
+				case 61: // Synchronize enemy positions
+
+				    var sync_count = buffer_read(buff, buffer_u16);
+
+				    for (var si = 0; si < sync_count; si++) {
+
+				        var sync_id = buffer_read(buff, buffer_u32);
+				        var sync_x = buffer_read(buff, buffer_f32);
+				        var sync_y = buffer_read(buff, buffer_f32);
+				        var sync_angle = buffer_read(buff, buffer_f32);
+				        var sync_hp = buffer_read(buff, buffer_f32);
+				        var sync_enraged = buffer_read(buff, buffer_u8);
+
+				        var sync_enemy = world_enemies[? sync_id];
+
+				        if (!is_undefined(sync_enemy)
+				        && instance_exists(sync_enemy)) {
+
+				            sync_enemy.target_x = sync_x;
+				            sync_enemy.target_y = sync_y;
+				            sync_enemy.target_angle = sync_angle;
+
+				            sync_enemy.total_health = sync_hp;
+				            sync_enemy.is_enraged = (sync_enraged == 1);
+				        }
+				    }
+
+				    break;
+
+				
 				case 60: // an enemy's health changed
 				    var enemy_hp_id = buffer_read(buff, buffer_u32);
 				    var enemy_hp_val = buffer_read(buff, buffer_f32);

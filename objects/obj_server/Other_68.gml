@@ -255,8 +255,13 @@ switch (async_load[? "type"]) {
 				    if (!is_undefined(eh_enemy) && !is_undefined(eh_pos)) {
 				        var eh_power = tool_power(eh_tool, "enemy");
 
-				        if (eh_power > 0 && eh_enemy.hp > 0 &&
-				            point_distance(eh_pos[0], eh_pos[1], eh_x, eh_y) <= 260) {
+				       if (eh_power > 0 && eh_enemy.hp > 0 &&
+						    point_distance(
+						        eh_pos[0],
+						        eh_pos[1],
+						        eh_enemy.x,
+						        eh_enemy.y
+						    ) <= 260) {
 
 				            eh_enemy.hp -= eh_power;
 
@@ -313,7 +318,7 @@ switch (async_load[? "type"]) {
 						if ((base_mask & 2) != 0) placed_count++;
 						if ((base_mask & 4) != 0) placed_count++;
 
-						var spawn_intervals = [10, 8, 5, 3];       // seconds between spawns
+						var spawn_intervals = [5, 3, 2, 1];       // seconds between spawns
 						var spawn_caps      = [150, 175, 200, 250]; // max enemies alive
 
 						max_enemies = spawn_caps[placed_count];

@@ -1,3 +1,45 @@
+// Server-authoritative enemy AI
+if (room == rm_game) {
+
+    server_update_enemies();
+
+    enemy_sync_timer++;
+
+    if (enemy_sync_timer >= enemy_sync_interval) {
+
+        enemy_sync_timer = 0;
+
+        var eb = buffer_create(1024, buffer_grow, 1);
+
+        // Packet 61: enemy synchronization
+        buffer_write(eb, buffer_u8, 61);
+
+        buffer_write(
+            eb, buffer_u16,
+            ds_map_size(world_enemies)
+        );
+
+        var eid = ds_map_find_first(world_enemies);
+
+        while (!is_undefined(eid)) {
+
+            var e = world_enemies[? eid];
+
+            buffer_write(eb, buffer_u32, eid);
+            buffer_write(eb, buffer_f32, e.x);
+            buffer_write(eb, buffer_f32, e.y);
+            buffer_write(eb, buffer_f32, e.angle);
+            buffer_write(eb, buffer_f32, e.hp);
+            buffer_write(eb, buffer_u8, e.is_enraged);
+
+            eid = ds_map_find_next(world_enemies, eid);
+        }
+
+        server_broadcast(eb);
+        buffer_delete(eb);
+    }
+}
+
 // Recurring enemy spawning
 if (room == rm_game) {
     enemy_spawn_timer++;

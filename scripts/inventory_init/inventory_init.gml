@@ -142,7 +142,25 @@ function server_spawn_enemy(_enemy_type, _x, _y, _broadcast) {
 			    enemy_type: _enemy_type,
 			    x: _x,
 			    y: _y,
-			    hp: enemy_hp
+			    hp: enemy_hp,
+
+                base_speed: (_enemy_type == "aphid") ? 1 : 4,
+
+                roam_direction: irandom(359),
+                roam_timer: 0,
+                roam_duration: room_speed * 2,
+
+                is_chasing: false,
+                detection_radius: 250,
+                chase_limit: 350,
+
+                dash_timer: 0,
+                dash_cooldown: 0,
+                dash_direction: 0,
+                is_dashing: false,
+
+                is_enraged: false,
+                angle: 0
 			};
 
             world_enemies[? eid] = e;

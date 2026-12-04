@@ -44,3 +44,7 @@ init_log = "server_init_world has NOT run";
 base_tasks = ds_map_create();
 
 player_upgrades = ds_map_create()
+
+// Enemy synchronization
+enemy_sync_timer = 0;
+enemy_sync_interval = 3;

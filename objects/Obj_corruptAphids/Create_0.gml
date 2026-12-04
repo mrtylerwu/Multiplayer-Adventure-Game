@@ -27,3 +27,8 @@ is_dashing = false;
 is_enraged = false;
 
 keep_out = -1;
+
+// Network synchronization targets
+target_x = x;
+target_y = y;
+target_angle = image_angle;
