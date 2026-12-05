@@ -107,6 +107,7 @@
     {"id":{"name":"spr_base_small","path":"sprites/spr_base_small/spr_base_small.yy",},},
     {"id":{"name":"spr_base_start","path":"sprites/spr_base_start/spr_base_start.yy",},},
     {"id":{"name":"spr_berry","path":"sprites/spr_berry/spr_berry.yy",},},
+    {"id":{"name":"spr_bgPanel","path":"sprites/spr_bgPanel/spr_bgPanel.yy",},},
     {"id":{"name":"spr_clusters","path":"sprites/spr_clusters/spr_clusters.yy",},},
     {"id":{"name":"Spr_corruptMastiff","path":"sprites/Spr_corruptMastiff/Spr_corruptMastiff.yy",},},
     {"id":{"name":"spr_extraction","path":"sprites/spr_extraction/spr_extraction.yy",},},

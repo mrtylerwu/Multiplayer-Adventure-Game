@@ -8,7 +8,7 @@ var pw = min(panel_width, gw);
 var gx = gw - pw;
 
 var card_h = max(40, min(95,
-    (gh - card_start_y - 55 - 3 * card_gap) / 4
+    (gh - card_start_y - 215 - 3 * card_gap) / 4
 ));
 
 // Main panel
@@ -123,4 +123,107 @@ draw_text(
 
 // Reset draw settings
 draw_set_alpha(1);
+draw_set_color(c_white);
+
+
+// ========================================
+// MEDKIT CRAFTING CARD
+// ========================================
+
+// Note: Draw GUI already exits when
+// menu_open is false.
+
+var craft_card_h = max(40, min(95,
+    (gh - card_start_y - 215 - 3 * card_gap) / 4
+));
+
+var craft_y = card_start_y +
+    4 * (craft_card_h + card_gap);
+
+// Card background
+draw_set_color(make_color_rgb(40, 50, 70));
+
+draw_rectangle(
+    gx + 15,
+    craft_y,
+    gw - 15,
+    craft_y + 145,
+    false
+);
+
+// Title
+draw_set_color(c_yellow);
+draw_text(gx + 25, craft_y + 10, "CRAFT MEDKIT");
+
+// Show Medkit icon
+draw_item_icon("medkit", gw - 43, craft_y + 23, 30, 1);
+
+// Show requirements and inventory quantities
+draw_set_color(c_white);
+
+draw_text(
+    gx + 25, craft_y + 38,
+    "Ore: " + string(inv_count("ore")) + "/5"
+);
+
+draw_text(
+    gx + 170, craft_y + 38,
+    "Vines: " + string(inv_count("vines")) + "/5"
+);
+
+draw_text(
+    gx + 25, craft_y + 61,
+    "Wood: " + string(inv_count("wood")) + "/10"
+);
+
+draw_text(
+    gx + 170, craft_y + 61,
+    "Stone: " + string(inv_count("stone")) + "/10"
+);
+
+// Check crafting materials
+var can_craft = (
+    inv_count("ore") >= 5 &&
+    inv_count("vines") >= 5 &&
+    inv_count("wood") >= 10 &&
+    inv_count("stone") >= 10
+);
+
+draw_set_color(can_craft ? c_lime : c_red);
+
+draw_text(
+    gx + 25,
+    craft_y + 86,
+    can_craft ? "READY TO CRAFT" : "MISSING MATERIALS"
+);
+
+// Craft button
+var bx1 = gw - 145;
+var by1 = craft_y + 106;
+var bx2 = gw - 20;
+var by2 = craft_y + 134;
+
+draw_set_color(
+    can_craft ? c_green : c_gray
+);
+
+draw_rectangle(
+    bx1, by1,
+    bx2, by2,
+    false
+);
+
+draw_set_color(c_white);
+draw_set_halign(fa_center);
+draw_set_valign(fa_middle);
+
+draw_text(
+    (bx1 + bx2) / 2,
+    (by1 + by2) / 2,
+    "CRAFT"
+);
+
+// Reset drawing settings
+draw_set_halign(fa_left);
+draw_set_valign(fa_top);
 draw_set_color(c_white);
